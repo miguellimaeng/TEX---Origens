@@ -1,6 +1,6 @@
 # Checkpoint de avanço — TEX Origins
 
-**Versão:** 0.11.0-proto · **Avanço físico estimado: 75 % (checkpoint de 75 %)** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.7 foi enviada ao GitHub; a 0.8 foi enviada; a 0.9 foi enviada; a 0.10 foi enviada; a 0.11 sobe com este commit.
+**Versão:** 0.12.0-proto · **Avanço físico estimado: 85 % (single-player completo; faltam Telegram/multiplayer e teste em aparelhos reais)** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.7 foi enviada ao GitHub; a 0.8 foi enviada; a 0.9 foi enviada; a 0.10 foi enviada; a 0.11 foi enviada e o deploy da Vercel conferido como READY (commit 4926efe, assim como 0.4 a 0.10); a 0.12 sobe com este commit.
 
 O cálculo usa os pesos da especificação e conta apenas o que está **implementado e testado**:
 
@@ -138,3 +138,15 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - Aba **Dinastia**: cerimônia de herdeiro (20 colares + 10 mandioca), até 3; cada um rende +1 prestígio por dia.
 - Com o mapa liberado, cada dia tem 30% de chance de um evento com duas escolhas (mercador, seca, cheia, festa, viajante, veio de pedra).
 - Vitória (Ascensão) ao cumprir os 4 objetivos; o jogo continua depois. Números iniciais, equilíbrio não validado.
+
+## Fechamento da 0.12 — pendências honestas (Etapa 12)
+
+**Feito:** campanha (6 capítulos), sobrevivência, construção, trabalhadores, guerreiros, povos, tecnologias, mapa do Brasil (27 territórios), exército e conquista, economia, dinastia, eventos e vitória; save versionado com migração; 3 perfis gráficos; ~230 verificações automáticas em Chromium.
+
+**Pendente / não verificado:**
+1. **Teste em aparelhos reais** (iPad iOS 10, iPhone 6s, Android). Compatibilidade com iOS 10 NÃO comprovada.
+2. **Telegram Mini App, Supabase e multiplayer** — exigem credenciais e autorização do dono do projeto; não iniciados.
+3. **Equilíbrio** de sobrevivência, ataques, guerra, preços, tributo, manutenção, eventos e metas de vitória — todos números iniciais.
+4. **Deployment Protection** da Vercel segue ligada: o link público pode exigir login até o dono autorizar desligá-la.
+5. Batalhas do mapa são resolvidas em relatório de texto (sem cena 3D), ainda não há visão de comandante/batalha em tempo real, casamento/sucessão, instalação como app (sem Service Worker, por compatibilidade).
+6. Arte, áudio e textos finais são provisórios.

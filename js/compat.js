@@ -8,7 +8,7 @@
   'use strict';
   var w = window;
   var T = w.TEX = w.TEX || {};
-  T.VERSION = '0.1.0-proto';
+  T.VERSION = '0.12.0-proto';
   T.errors = [];
 
   /* ---------- polyfills estritamente necessarios ---------- */

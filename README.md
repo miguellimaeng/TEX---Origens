@@ -3,7 +3,7 @@
 RPG de sobrevivência, construção e estratégia em mundo aberto, ambientado numa história alternativa das Américas
 (foco inicial: Brasil). Desenvolvedora: **TEX Engenharia & Inovação**. Idioma: português do Brasil.
 
-> **Estado:** protótipo jogável v0.1 (Etapas 01–06 parciais). Veja `docs/PROGRESSO.md`.
+> **Estado:** protótipo jogável v0.12 — campanha de 6 capítulos, mapa do Brasil, exército, economia, dinastia e vitória, tudo em modo single-player. Telegram e multiplayer ainda **não** foram feitos. Veja `docs/PROGRESSO.md`.
 > **Compatibilidade com iPad/iOS 10 NÃO está comprovada** — depende de teste no aparelho real (`docs/COMPATIBILIDADE.md`).
 
 ## Como rodar
@@ -42,7 +42,7 @@ js/data.js            itens, receitas, construções, missões, povos, classes, 
 js/game.js            estado, sobrevivência, coleta, construção, missões, combate, IA, salvamento
 js/scene.js           desenho do mundo: terreno, vegetação, personagens articulados, dia/noite, perfis gráficos
 js/ui.js              HUD, menus, diálogos, minimapa, entrada (toque/teclado/mouse), laço principal
-tests/                testes automatizados (Playwright): smoke, acceptance, touch, systems
+tests/                testes automatizados (Playwright): acceptance, touch, systems, capítulos II–VI, mapa, exército, economia, dinastia
 docs/                 decisões técnicas, compatibilidade, licenças, cultura, progresso
 ```
 
@@ -57,4 +57,4 @@ node tests/systems.js ./out      # combate, culinária, NPCs, salvamento resilie
 for f in js/*.js; do npx acorn --ecma5 --silent "$f"; done   # garante sintaxe ES5 pura
 ```
 
-Estes testes rodam em Chromium moderno: **não substituem teste em iPad/iPhone reais.**
+Os demais arquivos de `tests/` seguem o mesmo uso. Estes testes rodam em Chromium moderno: **não substituem teste em iPad/iPhone reais.**
