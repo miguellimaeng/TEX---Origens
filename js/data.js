@@ -213,6 +213,16 @@
   D.HOME = { guarani: 'SP', tupinamba: 'RJ', pataxo: 'BA', munduruku: 'PA' };
   D.MAP = { exploreCost: { shell: 2 }, relCost: 3, grid: { cols: 8, rows: 7 }, unlockIdx: 3 }; // relCost = colares por ponto de riqueza; unlockIdx = missao cujo fim libera o mapa (Capitulo IV)
 
+  /* ---------- exercito e conquista (Etapa 08) ---------- */
+  D.UNITS = [
+    { id: 'lanc', name: 'Lanceiros', icon: 'spear', atk: 6, def: 8, hp: 30, cost: { wood: 4, stone: 2, berry: 4 }, desc: 'Linha de frente: resistentes e baratos.' },
+    { id: 'arq', name: 'Arqueiros', icon: 'rod', atk: 10, def: 3, hp: 18, cost: { wood: 5, stone: 1, berry: 4 }, desc: 'Muito dano, pouca defesa.' },
+    { id: 'clav', name: 'Guerreiros de clava', icon: 'sword', atk: 9, def: 6, hp: 28, cost: { wood: 3, stone: 4, meat: 2 }, desc: 'Equilibrados e fortes no corpo a corpo.' }
+  ];
+  D.ARMY = { baseCap: 8, capPerLand: 4, capPerCamp: 2, rounds: 12, defSoak: 0.15, techAtk: 0.15, lootPerVal: 5 };
+  /* forca do defensor de um territorio: cresce com a riqueza e com a distancia ao seu territorio inicial */
+  D.enemyOf = function (val, dist) { return { hp: 80 + 60 * val + 40 * dist, atk: 12 + 8 * val + 6 * dist, def: 6 + 4 * val + 3 * dist }; };
+
   /* ---------- tecnologias (pesquisadas na Casa do Conselho) e eras ---------- */
   D.TECHS = [
     { id: 'agri', name: 'Roça aprimorada', cost: { shell: 4, wood: 10 }, desc: 'Cultivo 30% mais rápido e +1 mandioca por colheita.' },

@@ -23,9 +23,12 @@ img.ico { width: 1.5rem; height: 1.5rem; vertical-align: middle; }
 .mtile.frontier { border-style: dashed; border-color: #ffe08a; background: #4a4a4a; }
 .mtile.explored { opacity: 0.85; }
 .mtile.allied { border-color: #8fe08f; }
+.mtile.owned { border-color: #ff9a6a; box-shadow: 0 0 0 2px #c0392b inset; }
 .mtile.home { border-color: #fff; box-shadow: 0 0 0 2px #e0b64e inset; }
 .mtile.sel { outline: 3px solid #ffd54a; z-index: 2; }
 .btn.big { font-size: 1.25rem; min-height: 3.4rem; padding: 0.7rem 1.6rem; }
+.btn.red { background: -webkit-linear-gradient(#c0583f, #7a2a1a); background: linear-gradient(#c0583f, #7a2a1a); color: #fff3e0; border-color: #ffb08a; }
+.btn.small { padding: 0.3rem 0.6rem; font-size: 0.85rem; min-height: 2rem; }
 .btn.gold { background: -webkit-linear-gradient(#e0b64e, #a47a1c); background: linear-gradient(#e0b64e, #a47a1c); color: #2a1c06; border-color: #fff0b8; }
 .btn.sq { width: 2.8rem; padding: 0; text-align: center; font-size: 1.3rem; }
 .btn.down, .act.down { -webkit-transform: scale(0.94); transform: scale(0.94); filter: brightness(1.3); }

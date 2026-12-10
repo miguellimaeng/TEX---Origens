@@ -1,6 +1,6 @@
 # Checkpoint de avanço — TEX Origins
 
-**Versão:** 0.8.0-proto · **Avanço físico estimado: 50 % (checkpoint de 50 %)** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.7 foi enviada ao GitHub; a 0.8 sobe com este commit.
+**Versão:** 0.9.0-proto · **Avanço físico estimado: 58 %** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.7 foi enviada ao GitHub; a 0.8 foi enviada; a 0.9 sobe com este commit.
 
 O cálculo usa os pesos da especificação e conta apenas o que está **implementado e testado**:
 
@@ -13,13 +13,15 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 | 05 Construção, fabricação, agricultura | 10 | 8 | Moradia por etapas, fogueira, **oficina, área de cultivo (plantar/crescer/colher, cresce ao dormir), depósito, cerca contínua**, 5 receitas (2 exigem oficina) | Irrigação, mais receitas, armazenamento com limite |
 | 06 RPG, NPCs, missões | 10 | 10 | Criação de personagem, 8 classes, 10 atributos, nível/XP, 3 NPCs com rotina, **missões 1 e 2 (Capítulo II "A primeira colheita")**, diário, **árvore de habilidades (8 habilidades × 3 níveis, 1 ponto por nível)**, **trabalhadores da aldeia**, **Capítulo III (campo de treino, guerreiros, invasão)**, **Capítulo IV (povos vizinhos, presentes, comércio, aliança)**, **Capítulo V (Casa do Conselho, 5 tecnologias com efeitos reais, monumento, eras)**, **Capítulo VI (estrangeiros: paz ou guerra)** | Missões dinâmicas (os 6 capítulos iniciais estão prontos) |
 | 07 Mapa do Brasil e visão estratégica | 10 | 5 | **Mapa estratégico (Mochila → Mapa)**: 26 estados + DF em mosaico, 5 regiões, povo de referência e bioma, exploração por expedição, relações e tributo diário, território inicial por povo | Fronteiras reais/relevo, conquista, exércitos no mapa, eventos por estado |
-| 08–12 | 46 | 1 | Economia inicial: moeda (colares de conchas), compra/venda e tributo diário (parte da Etapa 09) | Exércitos e guerra, economia completa, diplomacia/dinastia, Telegram/multiplayer, publicação final |
+| 08 Exércitos e conquista | 10 | 8 | **Exército (Mochila → Exército)**: lanceiros, arqueiros e guerreiros de clava; campo de treino; limite por território e campos; ataque a territórios vizinhos explorados; batalha por rodadas com relatório, baixas, saque, território conquistado e tributo | Combate visual em 3D, cercos, moral, manutenção do exército |
+| 09–12 | 36 | 1 | Economia inicial: moeda (colares de conchas), compra/venda e tributo diário (parte da Etapa 09) | Exércitos e guerra, economia completa, diplomacia/dinastia, Telegram/multiplayer, publicação final |
 | **Total** | **100** | **50** | | |
 
 ## Testes executados (Chromium 1243, Playwright, versão 0.2)
 - `workers.js`: 16/16 — contratar, limites, trabalho real simulado (4 min), entrega ao depósito, tarefas, persistência, save antigo.
 - `skills.js`: 8/8 — pontos por nível, limite de 3 níveis, efeito real do Lenhador (+75% de dano no nível 3), migração de save antigo.
 - `chapter2.js`: 24/24 em 3 execuções — oficina, cultivo, pesca, assar peixe, depósito, cerca, missão 2, migração de save antigo.
+- `army.js`: 17/17 — treino e limite, poder, ataque (vitória/derrota), baixas, saque, tributo, interface, save e migração.
 - `map.js`: 18/18 — 27 territórios únicos, bloqueio antes do IV, território inicial por povo, exploração e vizinhança, relações e tributo, interface (27 tiles, selecionar, explorar), varredura do Brasil inteiro, salvar/carregar, save antigo.
 - `chapter6.js`: 16/16 — oferta do VI, acampamento, diálogo, paz (custo, tributo), guerra (6 soldados, guarda, salvar/carregar, vitória e despojos), save antigo.
 - `chapter5.js`: 18/18 — oferta do V, custo da Casa do Conselho, bloqueio do monumento, 5 tecnologias com efeitos medidos (vida, venda, vagas, cultivo), população 8+, monumento conclui, eras, salvar/carregar, save antigo.
@@ -112,3 +114,10 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 2. Você testar no iPad/iPhone e enviar o "Diagnóstico do dispositivo".
 3. Ajustar desempenho/compatibilidade conforme o resultado real.
 4. Capítulo III (líder de guerreiros), ajustar balanceamento dos trabalhadores; depois Etapa 07 (mapa do Brasil).
+
+## Novidades da 0.9 — Exércitos e conquista (Etapa 08)
+
+- Aba **Exército**: treinar três tipos de tropa (exige campo de treino), dispensar, ver poder total e limite (8 + 4 por território + 2 por campo).
+- Atacar territórios **explorados e vizinhos** dos seus (botão no Mapa e na aba Exército). A força do defensor cresce com a riqueza e a distância.
+- Batalha em até 12 rodadas, com relatório. Vitória: território conquistado (⚑), saque em colares, tributo diário, prestígio. Derrota: baixas, sem perda de território.
+- Balanceamento **não** foi validado por jogo real; os números são iniciais. Testado apenas em Chromium de computador.

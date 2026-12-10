@@ -359,8 +359,8 @@
     return 0;
   }
   /* ---------- mapa estrategico do Brasil ---------- */
-  var MAP_ICON = { home: '★', allied: '✔', explored: '•', frontier: '?', unknown: '' };
-  var MAP_STATUS = { home: 'Seu território', allied: 'Aliado', explored: 'Explorado', frontier: 'Inexplorado (ao alcance)', unknown: 'Desconhecido' };
+  var MAP_ICON = { owned: '⚑', home: '★', allied: '✔', explored: '•', frontier: '?', unknown: '' };
+  var MAP_STATUS = { owned: 'Conquistado', home: 'Seu território', allied: 'Aliado', explored: 'Explorado', frontier: 'Inexplorado (ao alcance)', unknown: 'Desconhecido' };
   function mapHtml() {
     var st = G.state, i, h = '', sel, d, s, g = D.MAP.grid, tw = 100 / g.cols, th = 100 / g.rows;
     if (!G.mapAvailable()) {
@@ -386,8 +386,48 @@
     h += '</div>';
     if (s === 'frontier') { h += '<button class="btn ' + (G.exploreWhy(sel.id) ? 'off' : 'gold') + '" data-act="mapexplore" data-id="' + sel.id + '">Explorar</button>'; }
     if (s === 'explored') { h += '<button class="btn ' + (G.relWhy(sel.id) ? 'off' : 'gold') + '" data-act="maprel" data-id="' + sel.id + '">Estabelecer relações</button>'; }
+    if (s === 'explored') {
+      var en = G.enemyFor(sel.id), why = G.attackWhy(sel.id);
+      h += '<div class="note">Defensores: vida ' + en.hp + ' · ataque ' + en.atk + ' · defesa ' + en.def + '. Seu exército: vida ' + G.armyPower().hp + ' · ataque ' + Math.round(G.armyPower().atk) + '.</div>';
+    }
     h += '</div>';
-    h += '<div class="note">Legenda: ★ seu território · ✔ aliado · • explorado · ? ao alcance · cores = regiões (Norte, Nordeste, Centro-Oeste, Sudeste, Sul). Exércitos e conquista chegam na próxima etapa.</div>';
+    if (s === 'explored') { h += '<button class="btn ' + (G.attackWhy(sel.id) ? 'off' : 'red') + '" data-act="attack" data-id="' + sel.id + '">Atacar</button>'; }
+    h += '</div>';
+    h += '<div class="note">Legenda: ⚑ conquistado · ★ seu território · ✔ aliado · • explorado · ? ao alcance · cores = regiões (Norte, Nordeste, Centro-Oeste, Sudeste, Sul). Treine tropas na aba Exército para conquistar.</div>';
+    return h;
+  }
+  /* ---------- exercito ---------- */
+  function battleHtml(b) {
+    var h = '<div class="sec">Última batalha: ' + esc(b.name) + ' — ' + (b.win ? 'VITÓRIA' : 'DERROTA') + '</div>', i, r, pa, pd;
+    for (i = 0; i < b.rounds.length; i++) {
+      r = b.rounds[i]; pa = Math.round(100 * r.aHp / b.aHP0); pd = Math.round(100 * r.dHp / b.dHP0);
+      h += '<div class="note">Rodada ' + (i + 1) + ': você causou ' + r.dmgD + ', sofreu ' + r.dmgA + ' · seu exército ' + pa + '% · inimigo ' + pd + '%</div>';
+    }
+    var lost = [], k;
+    for (k in b.lost) { if (b.lost.hasOwnProperty(k) && b.lost[k]) { lost.push(b.lost[k] + ' ' + G.unitDef(k).name); } }
+    h += '<div class="note">Baixas: ' + (lost.length ? lost.join(', ') : 'nenhuma') + (b.win ? ' · Saque: +' + b.loot + ' colares' : '') + '</div>';
+    return h;
+  }
+  function armyHtml() {
+    var st = G.state, h = '', i, u, n, p = G.armyPower(), k, any = false;
+    h += '<div class="sec">Exército</div><div class="note">Tropas: ' + G.armyCount() + ' / ' + G.armyCap() + ' · Ataque ' + Math.round(p.atk) + ' · Defesa ' + p.def + ' · Vida ' + p.hp + '. O limite cresce com territórios conquistados e campos de treino.' + (G.campCount() ? '' : ' Construa um campo de treino.') + '</div>';
+    for (i = 0; i < D.UNITS.length; i++) {
+      u = D.UNITS[i]; n = st.army[u.id] || 0;
+      h += '<div class="list-row"><div class="tx"><b>' + esc(u.name) + ' × ' + n + '</b><div class="note">' + esc(u.desc) + ' Atq ' + u.atk + ' · Def ' + u.def + ' · Vida ' + u.hp + '</div><div class="note">Custo: ' + costHtml(u.cost) + '</div></div>' +
+        '<button class="btn ' + (G.trainWhy(u.id) ? 'off' : 'gold') + '" data-act="train" data-id="' + u.id + '">Treinar</button>' +
+        (n > 0 ? '<button class="btn small" data-act="armydismiss" data-id="' + u.id + '">Dispensar</button>' : '') + '</div>';
+    }
+    h += '<div class="sec">Territórios para atacar</div>';
+    if (!G.mapAvailable()) { h += '<div class="note">O mapa é liberado ao concluir o Capítulo IV.</div>'; }
+    for (k = 0; k < D.STATES.length; k++) {
+      var d = D.STATES[k];
+      if (G.stateStatus(d.id) !== 'explored') { continue; }
+      var e = G.enemyFor(d.id); any = true;
+      h += '<div class="list-row"><div class="tx"><b>' + esc(d.name) + '</b><div class="note">Defensores: vida ' + e.hp + ' · atq ' + e.atk + ' · def ' + e.def + (G.attackWhy(d.id) ? ' · ' + esc(G.attackWhy(d.id)) : '') + '</div></div>' +
+        '<button class="btn ' + (G.attackWhy(d.id) ? 'off' : 'red') + '" data-act="attack" data-id="' + d.id + '">Atacar</button></div>';
+    }
+    if (G.mapAvailable() && !any) { h += '<div class="note">Explore territórios no Mapa para poder atacá-los.</div>'; }
+    if (G.lastBattle) { h += battleHtml(G.lastBattle); }
     return h;
   }
   function strangerDialog(n) {
@@ -483,7 +523,7 @@
   function closeDialog() { dialogOpen = false; $('dialog').classList.add('hidden'); }
 
   /* ---------- modal ---------- */
-  var TABS = [['inv', 'Inventário'], ['craft', 'Fabricar'], ['build', 'Construir'], ['profile', 'Perfil'], ['village', 'Aldeia'], ['map', 'Mapa'], ['skills', 'Habilidades'], ['journal', 'Diário'], ['settings', 'Ajustes'], ['diag', 'Diagnóstico']];
+  var TABS = [['inv', 'Inventário'], ['craft', 'Fabricar'], ['build', 'Construir'], ['profile', 'Perfil'], ['village', 'Aldeia'], ['map', 'Mapa'], ['army', 'Exército'], ['skills', 'Habilidades'], ['journal', 'Diário'], ['settings', 'Ajustes'], ['diag', 'Diagnóstico']];
   function openModal(tab) {
     modalOpen = true; modalTab = tab || 'inv';
     G.input.ix = 0; G.input.iy = 0; G.input.interact = false; G.input.attack = false;
@@ -594,6 +634,8 @@
       }
     } else if (modalTab === 'map' && playing) {
       body = mapHtml();
+    } else if (modalTab === 'army' && playing) {
+      body = armyHtml();
     } else if (modalTab === 'skills' && playing) {
       body = '<div class="sec">Pontos disponíveis: <span class="' + (st.player.sp > 0 ? 'good' : '') + '">' + (st.player.sp || 0) + '</span></div><div class="note">Você ganha 1 ponto a cada nível. Cada habilidade vai até o nível ' + D.SKILL_MAX + '.</div>';
       for (i = 0; i < D.SKILLS.length; i++) {
@@ -690,6 +732,9 @@
       case 'recruit': G.recruitWarrior(); renderModal(); break;
       case 'research': G.research(id); renderModal(); break;
       case 'mapsel': mapSel = id; renderModal(); break;
+      case 'train': G.train(id); renderModal(); break;
+      case 'armydismiss': G.dismissUnit(id); renderModal(); break;
+      case 'attack': mapSel = id; G.attackState(id); modalTab = 'army'; renderModal(); break;
       case 'mapexplore': G.exploreState(id); renderModal(); break;
       case 'maprel': G.relState(id); renderModal(); break;
       case 'wardismiss': G.dismissWarrior(parseInt(id, 10)); renderModal(); break;

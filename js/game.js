@@ -31,7 +31,7 @@
   function newMap(civId) {
     var home = D.HOME[civId] || 'SP', ex = {};
     ex[home] = true;
-    return { home: home, explored: ex, allied: {} };
+    return { home: home, explored: ex, allied: {}, owned: {} };
   }
   function newState(slot, o) {
     var cls = null, i;
@@ -54,10 +54,10 @@
       player: { x: Wd.START.x, z: Wd.START.z, yaw: 0.8, hp: maxhp, maxhp: maxhp, food: 80, water: 80, energy: 100, xp: 0, level: 1, rep: 0, prestige: 0, sp: 0 }, skills: {},
       attrs: attrs, inv: defaultInv(),
       time: 7 * 60, day: 1,
-      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0, met: 0, choice: 0, resolved: 0 },
+      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0, met: 0, choice: 0, resolved: 0, conquered: 0 },
       quest: { id: 'q_abrigo', done: false },
       res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }, tribes: {}, techs: {}, war: { state: 'idle', left: 0 },
-      map: newMap(civ.id)
+      map: newMap(civ.id), army: { lanc: 0, arq: 0, clav: 0 }
     };
   }
 
@@ -116,6 +116,9 @@
     if (!s.techs) { s.techs = {}; }
     if (!s.war) { s.war = { state: 'idle', left: 0 }; }
     if (!s.map) { s.map = newMap(s.civ); }
+    if (!s.map.owned) { s.map.owned = {}; }
+    if (!s.army) { s.army = { lanc: 0, arq: 0, clav: 0 }; }
+    if (typeof s.stats.conquered !== 'number') { s.stats.conquered = 0; }
     if (typeof s.player.sp !== 'number') {
       var spent = 0, sk;
       for (sk in s.skills) { if (s.skills.hasOwnProperty(sk)) { spent += s.skills[sk]; } }
@@ -1110,6 +1113,7 @@
   G.stateStatus = function (id) {
     var m = G.state.map;
     if (id === m.home) { return 'home'; }
+    if (m.owned[id]) { return 'owned'; }
     if (m.allied[id]) { return 'allied'; }
     if (m.explored[id]) { return 'explored'; }
     return mapNear(id) ? 'frontier' : 'unknown';
@@ -1158,8 +1162,98 @@
   /* tributo diario dos territorios aliados: ceil(riqueza / 2) colares cada */
   G.mapTribute = function () {
     var t = 0, k, m = G.state.map;
+    for (k in m.owned) { if (m.owned.hasOwnProperty(k) && m.owned[k]) { t += G.stateDef(k).val; } }
     for (k in m.allied) { if (m.allied.hasOwnProperty(k) && m.allied[k]) { t += Math.ceil(G.stateDef(k).val / 2); } }
     return t;
+  };
+
+  /* ------------------------------------------------------------------ exercito e conquista (Etapa 08) */
+  G.landCount = function () { var n = 1, k, o = G.state.map.owned; for (k in o) { if (o.hasOwnProperty(k) && o[k]) { n++; } } return n; };
+  G.campCount = function () { var n = 0, ss = G.state.structs, i; for (i = 0; i < ss.length; i++) { if (ss[i].type === 'camp') { n++; } } return n; };
+  G.armyCap = function () { return D.ARMY.baseCap + D.ARMY.capPerLand * G.landCount() + D.ARMY.capPerCamp * G.campCount(); };
+  G.armyCount = function () { var n = 0, i; for (i = 0; i < D.UNITS.length; i++) { n += G.state.army[D.UNITS[i].id] || 0; } return n; };
+  G.unitDef = function (id) { for (var i = 0; i < D.UNITS.length; i++) { if (D.UNITS[i].id === id) { return D.UNITS[i]; } } return null; };
+  G.armyPower = function () {
+    var p = { atk: 0, def: 0, hp: 0 }, i, u, n, mult = 1 + (G.hasTech('armas') ? D.ARMY.techAtk : 0);
+    for (i = 0; i < D.UNITS.length; i++) { u = D.UNITS[i]; n = G.state.army[u.id] || 0; p.atk += u.atk * n * mult; p.def += u.def * n; p.hp += u.hp * n; }
+    return p;
+  };
+  G.trainWhy = function (id) {
+    var u = G.unitDef(id);
+    if (!u) { return 'Unidade desconhecida.'; }
+    if (!G.campCount()) { return 'Construa um campo de treino para formar tropas.'; }
+    if (G.armyCount() >= G.armyCap()) { return 'Exército no limite (' + G.armyCap() + '). Conquiste territórios ou construa outro campo.'; }
+    if (!G.canAfford(u.cost)) { return 'Faltam materiais para treinar.'; }
+    return '';
+  };
+  G.train = function (id) {
+    var st = G.state, why = G.trainWhy(id), u = G.unitDef(id), k;
+    if (why) { G.ui.toast(why); return false; }
+    for (k in u.cost) { if (u.cost.hasOwnProperty(k)) { st.inv[k] -= u.cost[k]; } }
+    st.army[id] = (st.army[id] || 0) + 1; G.addXp(4);
+    G.ui.refresh(); G.save(false);
+    return true;
+  };
+  G.dismissUnit = function (id) {
+    if ((G.state.army[id] || 0) > 0) { G.state.army[id]--; G.ui.refresh(); G.save(false); return true; }
+    return false;
+  };
+  /* distancia em territorios ate o inicial */
+  G.stateDist = function (id) {
+    var a = G.stateDef(id), h = G.stateDef(G.state.map.home);
+    return Math.max(Math.abs(a.c - h.c), Math.abs(a.r - h.r));
+  };
+  G.enemyFor = function (id) { var e = D.enemyOf(G.stateDef(id).val, G.stateDist(id)); return e; };
+  function adjOwned(id) {
+    var d = G.stateDef(id), m = G.state.map, k, o;
+    var list = [m.home], kk;
+    for (kk in m.owned) { if (m.owned.hasOwnProperty(kk) && m.owned[kk]) { list.push(kk); } }
+    for (k = 0; k < list.length; k++) { o = G.stateDef(list[k]); if (o.id !== id && Math.abs(o.c - d.c) <= 1 && Math.abs(o.r - d.r) <= 1) { return true; } }
+    return false;
+  }
+  G.attackWhy = function (id) {
+    var s = G.stateStatus(id);
+    if (!G.mapAvailable()) { return 'O mapa é liberado ao concluir o Capítulo IV.'; }
+    if (s === 'home' || s === 'owned') { return 'Este território já é seu.'; }
+    if (s === 'allied') { return 'Aliados não podem ser atacados.'; }
+    if (s === 'unknown' || s === 'frontier') { return 'Explore o território antes de atacar.'; }
+    if (!adjOwned(id)) { return 'Só dá para atacar territórios vizinhos aos seus.'; }
+    if (G.armyCount() < 1) { return 'Você não tem tropas. Treine unidades em Exército.'; }
+    return '';
+  };
+  /* simulacao em rodadas; devolve o relatorio completo (a interface apenas reproduz) */
+  function simBattle(a, e) {
+    var aHP = a.hp, dHP = e.hp, aHP0 = a.hp, dHP0 = e.hp, rounds = [], r, rd1, rd2, dmgD, dmgA;
+    for (r = 1; r <= D.ARMY.rounds && aHP > 0 && dHP > 0; r++) {
+      rd1 = 0.85 + Math.random() * 0.3; rd2 = 0.85 + Math.random() * 0.3;
+      dmgD = Math.max(1, a.atk * Math.max(0, aHP / aHP0) * rd1 - e.def * D.ARMY.defSoak);
+      dmgA = Math.max(1, e.atk * Math.max(0, dHP / dHP0) * rd2 - a.def * D.ARMY.defSoak);
+      dHP -= dmgD; aHP -= dmgA;
+      rounds.push({ aHp: Math.max(0, aHP), dHp: Math.max(0, dHP), dmgA: Math.round(dmgA), dmgD: Math.round(dmgD) });
+    }
+    return { rounds: rounds, win: (dHP / dHP0) < (aHP / aHP0) || (dHP <= 0 && aHP > 0), aLeft: Math.max(0, aHP / aHP0), dLeft: Math.max(0, dHP / dHP0) };
+  }
+  G.attackState = function (id) {
+    var st = G.state, why = G.attackWhy(id), def = G.stateDef(id), a = G.armyPower(), e = G.enemyFor(id), i, u, lost = {}, out;
+    if (why) { G.ui.toast(why); return null; }
+    out = simBattle(a, e);
+    var frac = 1 - out.aLeft;
+    for (i = 0; i < D.UNITS.length; i++) {
+      u = D.UNITS[i]; var n = st.army[u.id] || 0, l = Math.min(n, Math.max(0, Math.ceil(n * frac - 0.05)));
+      st.army[u.id] = n - l; lost[u.id] = l;
+    }
+    var rep = { id: id, name: def.name, win: out.win, rounds: out.rounds, aHP0: a.hp, dHP0: e.hp, atk: Math.round(a.atk), enemyAtk: e.atk, lost: lost, loot: 0 };
+    if (out.win) {
+      st.map.owned[id] = true; st.stats.conquered++;
+      rep.loot = D.ARMY.lootPerVal * def.val; st.inv.shell += rep.loot;
+      st.player.prestige += 2 * def.val; st.player.rep += def.val; G.addXp(100 + 40 * def.val);
+      G.ui.toast('Vitória! ' + def.name + ' agora faz parte do seu território.');
+    } else {
+      G.addXp(15); G.ui.toast('Derrota em ' + def.name + '. Reforce o exército e tente de novo.');
+    }
+    G.lastBattle = rep;
+    G.ui.refresh(); G.save(false);
+    return rep;
   };
 
   /* ------------------------------------------------------------------ tecnologias e eras (Capitulo V) */
