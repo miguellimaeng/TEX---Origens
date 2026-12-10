@@ -12,7 +12,7 @@
   var TERR = Wd.TERRAIN;
 
   G.state = null; G.world = null;
-  G.npcs = []; G.animals = []; G.floaters = [];
+  G.npcs = []; G.animals = []; G.raiders = []; G.floaters = [];
   G.act = null; G.build = null; G.target = null; G.fade = null;
   G.running = false;
   G.cam = { yaw: 0.5, pitch: 0.62, dist: 9.5, x: 0, z: 0 };
@@ -49,9 +49,9 @@
       player: { x: Wd.START.x, z: Wd.START.z, yaw: 0.8, hp: maxhp, maxhp: maxhp, food: 80, water: 80, energy: 100, xp: 0, level: 1, rep: 0, prestige: 0, sp: 0 }, skills: {},
       attrs: attrs, inv: defaultInv(),
       time: 7 * 60, day: 1,
-      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0 },
+      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0 },
       quest: { id: 'q_abrigo', done: false },
-      res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1
+      res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }
     };
   }
 
@@ -97,12 +97,15 @@
     var di = defaultInv(), k;
     if (!s.inv) { s.inv = {}; }
     for (k in di) { if (di.hasOwnProperty(k) && typeof s.inv[k] !== 'number') { s.inv[k] = 0; } }
-    var ds = { workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0 };
+    var ds = { workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0 };
     if (!s.stats) { s.stats = {}; }
     for (k in ds) { if (ds.hasOwnProperty(k) && typeof s.stats[k] !== 'number') { s.stats[k] = 0; } }
     if (!s.skills) { s.skills = {}; }
     if (!s.workers) { s.workers = []; }
     if (!s.nextWorkerId) { s.nextWorkerId = s.workers.length + 1; }
+    if (!s.warriors) { s.warriors = []; }
+    if (!s.nextWarriorId) { s.nextWarriorId = s.warriors.length + 1; }
+    if (!s.raid) { s.raid = { state: 'idle', t: 0, left: 0 }; }
     if (typeof s.player.sp !== 'number') {
       var spent = 0, sk;
       for (sk in s.skills) { if (s.skills.hasOwnProperty(sk)) { spent += s.skills[sk]; } }
@@ -119,7 +122,7 @@
     st.seed = 1337; st.time = 8 * 60;
     G.state = st; G.world = Wd.generate(1337); G.running = false; G.demo = true;
     G.act = null; G.build = null; G.target = null; G.floaters = [];
-    spawnNpcs(); spawnAnimals();
+    spawnNpcs(); spawnAnimals(); G.raiders = [];
   };
   G.loadGame = function (slot) {
     var raw = T.store.get(SLOT_KEY + slot), s = null;
@@ -146,7 +149,7 @@
     G.input.ix = 0; G.input.iy = 0;
     G.cam.yaw = 0.5; G.cam.pitch = 0.62; G.cam.dist = 9.5;
     G.cam.x = st.player.x; G.cam.z = st.player.z;
-    spawnNpcs(); spawnAnimals();
+    spawnNpcs(); spawnAnimals(); spawnRaiders();
     G.running = true;
     autosaveT = 0; questT = 0;
     if (fresh) { G.save(false); }
@@ -160,7 +163,7 @@
       { id: 'jaci', name: 'Jaci', role: 'Pescadora', x: 8, z: 8, hx: 8, hz: 8, pal: { skin: [160, 112, 76], cloth: [52, 120, 150], hair: [26, 18, 14] }, st: 'idle', t: 1, yaw: 4, phase: 0, mv: 0, act: 0 },
       { id: 'kaua', name: 'Kauã', role: 'Caçador', x: -12, z: 7, hx: -12, hz: 7, pal: { skin: [140, 96, 64], cloth: [60, 120, 70], hair: [20, 14, 10] }, st: 'idle', t: 3, yaw: 1, phase: 0, mv: 0, act: 0 }
     ];
-    spawnWorkers();
+    spawnWorkers(); spawnWarriors();
   }
   function workerPal(i) {
     var sk = D.SKIN_TONES[i % D.SKIN_TONES.length], cl = D.CLOTH_COLORS[(i * 2 + 1) % D.CLOTH_COLORS.length];
@@ -307,6 +310,7 @@
     var st = G.state;
     st.stats.tools = (hasTool('axe') ? 1 : 0) + (hasTool('pick') ? 1 : 0);
     st.stats.tools2 = (hasTool('rod') ? 1 : 0) + (hasTool('hoe') ? 1 : 0);
+    st.stats.warriors = st.warriors.length;
     if (!st.stats.river && Wd.riverDist(st.player.x, st.player.z) < 5) {
       st.stats.river = 1; G.ui.toast('Você chegou ao rio. A água é vida.'); G.addXp(10); G.ui.refresh();
     }
@@ -360,6 +364,15 @@
     st.quest = { id: 'q_colheita', done: false };
     addItem('seed', 3, true);
     G.ui.toast('Missão iniciada: A primeira colheita. Yara lhe deu 3 sementes.');
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  /* Capitulo III: aceito conversando com Yara depois de concluir o II */
+  G.startQuest3 = function () {
+    var st = G.state;
+    if (st.quest.id === 'q_guerreiros') { return false; }
+    st.quest = { id: 'q_guerreiros', done: false };
+    G.ui.toast('Missão iniciada: A defesa da aldeia. Construa um campo de treino.');
     checkQuest(); G.ui.refresh(); G.save(false);
     return true;
   };
@@ -446,6 +459,8 @@
           if (!repeat) { G.ui.storage(tg.ref); }
         } else if (tg.ref.type === 'workshop') {
           if (!repeat) { G.ui.workshop(); }
+        } else if (tg.ref.type === 'camp') {
+          if (!repeat) { G.ui.village(); }
         }
         break;
     }
@@ -561,6 +576,12 @@
           if (an.hp <= 0) { killAnimal(an); }
           G.bonk = 0.12;
         }
+      }
+      for (i = 0; i < G.raiders.length; i++) {
+        var rd = G.raiders[i];
+        if (rd.dead) { continue; }
+        var rx = rd.x - p.x, rz = rd.z - p.z, rdist = Math.sqrt(rx * rx + rz * rz);
+        if (rdist < 2.4 && (rx * fw.x + rz * fw.z) / (rdist || 1) > 0.1) { hitRaider(rd, dmgA); G.bonk = 0.12; }
       }
     }
   }
@@ -680,6 +701,7 @@
     else if (b.id === 'workshop') { st.stats.workshop = 1; G.ui.toast('Oficina pronta. Fique perto dela e abra "Fabricar".'); }
     else if (b.id === 'farm') { st.stats.farmbuilt = 1; G.ui.toast('Área de cultivo pronta. Use "Plantar" (precisa de sementes).'); }
     else if (b.id === 'storage') { st.stats.storage = 1; G.ui.toast('Depósito pronto. Aproxime-se para guardar recursos.'); }
+    else if (b.id === 'camp') { st.stats.camp = 1; G.ui.toast('Campo de treino erguido. Abra Mochila → Aldeia para recrutar guerreiros.'); }
     else if (b.id === 'fence') { keep = G.canAfford(b.def.cost); }
     G.addXp(b.id === 'fence' ? 2 : 10);
     if (!keep) { G.build = null; }
@@ -723,6 +745,7 @@
         else if (s.stage === 2) { lb = 'Colher mandioca'; icn = 'manioc'; }
       } else if (s.type === 'storage') { lb = 'Abrir depósito'; icn = 'bag'; }
       else if (s.type === 'workshop') { lb = 'Usar oficina'; icn = 'hammer'; }
+      else if (s.type === 'camp') { lb = 'Comandar guerreiros'; icn = 'sword'; }
       if (lb && sd - 2.0 < bestScore) { best = { kind: 'struct', ref: s, label: lb, icon: icn }; bestScore = sd - 2.0; }
     }
     for (i = 0; i < G.npcs.length; i++) {
@@ -930,6 +953,184 @@
     }
   }
 
+
+  /* ------------------------------------------------------------------ guerreiros e invasores (Capitulo III) */
+  function warriorPal(i) {
+    var sk = D.SKIN_TONES[(i + 1) % D.SKIN_TONES.length];
+    return { skin: sk, cloth: [150, 40, 36], cloth2: [235, 220, 170], hair: [20, 14, 10] };
+  }
+  function raiderPal(i) {
+    return { skin: D.SKIN_TONES[(i + 2) % D.SKIN_TONES.length], cloth: [52, 52, 64], cloth2: [120, 30, 30], hair: [10, 8, 8] };
+  }
+  function nearestCamp(x, z) {
+    var ss = G.state.structs, i, best = null, bd = 1e9;
+    for (i = 0; i < ss.length; i++) {
+      if (ss[i].type !== 'camp') { continue; }
+      var d = (ss[i].x - x) * (ss[i].x - x) + (ss[i].z - z) * (ss[i].z - z);
+      if (d < bd) { bd = d; best = ss[i]; }
+    }
+    return best;
+  }
+  function makeWarrior(w) {
+    var camp = nearestCamp(G.state.player.x, G.state.player.z), bx = camp ? camp.x : Wd.START.x, bz = camp ? camp.z : Wd.START.z;
+    return { id: 'g' + w.id, wid: w.id, warrior: true, name: w.name, role: 'Guerreiro', x: bx + 1.8, z: bz + 1.2, hx: bx, hz: bz, pal: warriorPal(w.id),
+      st: 'idle', t: 1, yaw: 0, phase: 0, mv: 0, act: 0, hp: 70, maxhp: 70, down: 0, atk: 0, tool: 'spear' };
+  }
+  function spawnWarriors() {
+    var st = G.state, i;
+    if (!st || !st.warriors) { return; }
+    for (i = 0; i < st.warriors.length; i++) { G.npcs.push(makeWarrior(st.warriors[i])); }
+  }
+  G.warriorCap = function () {
+    var ss = G.state.structs, i, n = 0;
+    for (i = 0; i < ss.length; i++) { if (ss[i].type === 'camp') { n++; } }
+    return Math.min(D.WARRIOR_MAX, n * 3);
+  };
+  G.warriorCount = function () { return G.state.warriors.length; };
+  G.canRecruit = function () {
+    var q = G.state.quest;
+    if (q.id === 'q_abrigo') { return 'Conclua o Capítulo I para recrutar guerreiros.'; }
+    if (!nearestCamp(0, 0)) { return 'Construa um campo de treino: é onde os guerreiros se reúnem.'; }
+    if (G.warriorCount() >= G.warriorCap()) { return 'Cada campo de treino abriga 3 guerreiros. Construa outro para ter mais.'; }
+    if (!G.canAfford(D.WARRIOR_COST)) { return 'Faltam 6 madeira e 4 pedra para armar um guerreiro.'; }
+    return '';
+  };
+  G.recruitWarrior = function () {
+    var st = G.state, why = G.canRecruit();
+    if (why) { G.ui.toast(why); return false; }
+    var w = { id: st.nextWarriorId++, name: D.WARRIOR_NAMES[(st.nextWarriorId - 2) % D.WARRIOR_NAMES.length] };
+    for (var k in D.WARRIOR_COST) { if (D.WARRIOR_COST.hasOwnProperty(k)) { st.inv[k] -= D.WARRIOR_COST[k]; } }
+    st.warriors.push(w); G.npcs.push(makeWarrior(w));
+    G.addXp(20); G.ui.toast(w.name + ' jurou defender a aldeia.');
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  G.dismissWarrior = function (id) {
+    var st = G.state, i;
+    for (i = st.warriors.length - 1; i >= 0; i--) { if (st.warriors[i].id === id) { st.warriors.splice(i, 1); } }
+    for (i = G.npcs.length - 1; i >= 0; i--) { if (G.npcs[i].warrior && G.npcs[i].wid === id) { G.npcs.splice(i, 1); } }
+    G.ui.refresh(); G.save(false);
+  };
+
+  /* invasores: nao sao salvos individualmente, apenas quantos restam (st.raid.left) */
+  function makeRaider(n, idx) {
+    var a = (idx / Math.max(1, n)) * 1.6 - 0.8 + 2.4, r = 38;
+    var x = Wd.START.x + Math.cos(a) * r, z = Wd.START.z + Math.sin(a) * r;
+    x = clamp(x, -Wd.HS + 6, Wd.HS - 6); z = clamp(z, -Wd.HS + 6, Wd.HS - 6);
+    if (Wd.terrainAt(x, z) === TERR.WATER) { x = Wd.START.x - 30; z = Wd.START.z + 14; }
+    return { raider: true, name: 'Invasor', x: x, z: z, yaw: 0, pal: raiderPal(idx), phase: 0, mv: 0, act: 0, hp: D.RAID.hp, maxhp: D.RAID.hp, atk: 0, flash: 0, dead: false, tool: 'spear' };
+  }
+  function spawnRaiders() {
+    var st = G.state, i;
+    G.raiders = [];
+    if (st && st.raid && st.raid.state === 'active') { for (i = 0; i < st.raid.left; i++) { G.raiders.push(makeRaider(st.raid.left, i)); } }
+  }
+  function hitRaider(rd, dmg) {
+    rd.hp -= dmg; rd.flash = 0.25;
+    floater(rd.x, 1.9, rd.z, '-' + Math.round(dmg), '#ff9a8a');
+    if (rd.hp <= 0 && !rd.dead) {
+      rd.dead = true;
+      var st = G.state;
+      st.stats.kills++; st.stats.raiders++; st.raid.left = Math.max(0, st.raid.left - 1);
+      G.addXp(25); G.ui.toast('Invasor derrotado!');
+      if (st.raid.left <= 0) { endRaid(); }
+    }
+  }
+  function endRaid() {
+    var st = G.state;
+    st.raid.state = 'done'; st.stats.raid = 1;
+    G.addXp(40); st.player.rep += 5;
+    G.ui.toast('Os invasores recuaram. A aldeia está a salvo!');
+    checkQuest(); G.save(false);
+  }
+  function raiderTarget(rd) {
+    var p = G.state.player, best = { x: p.x, z: p.z, w: null, d: Math.sqrt((p.x - rd.x) * (p.x - rd.x) + (p.z - rd.z) * (p.z - rd.z)) }, i, n, d;
+    for (i = 0; i < G.npcs.length; i++) {
+      n = G.npcs[i];
+      if (!n.warrior || n.down > 0) { continue; }
+      d = Math.sqrt((n.x - rd.x) * (n.x - rd.x) + (n.z - rd.z) * (n.z - rd.z));
+      if (d < best.d) { best = { x: n.x, z: n.z, w: n, d: d }; }
+    }
+    return best;
+  }
+  function updateRaider(rd, dt) {
+    rd.mv = 0;
+    if (rd.flash > 0) { rd.flash -= dt; }
+    if (rd.atk > 0) { rd.atk -= dt; }
+    if (rd.act > 0) { rd.act -= dt; }
+    var t = raiderTarget(rd);
+    if (t.d > 1.5) { moveEntity(rd, t.x, t.z, D.RAID.speed, dt, 0.4); }
+    else {
+      rd.yaw = Math.atan2(t.x - rd.x, t.z - rd.z);
+      if (rd.atk <= 0) {
+        rd.atk = 1.3; rd.act = 0.5;
+        if (t.w) { t.w.hp -= D.RAID.dmg + 1; floater(t.w.x, 1.8, t.w.z, '-' + (D.RAID.dmg + 1), '#ff6a6a'); if (t.w.hp <= 0) { t.w.down = 25; t.w.hp = 0; t.w.st = 'idle'; } }
+        else { G.damagePlayer(D.RAID.dmg); }
+      }
+    }
+  }
+  /* guerreiro: segue o jogador, ataca invasores e onças proximas; ferido, cai e volta ao campo */
+  function updateWarrior(n, dt) {
+    var p = G.state.player, i, tgt = null, td = 1e9, d, e;
+    n.mv = 0;
+    if (n.atk > 0) { n.atk -= dt; }
+    if (n.act > 0) { n.act -= dt; }
+    if (n.down > 0) {
+      n.down -= dt;
+      if (n.down <= 0) { n.hp = n.maxhp; var c = nearestCamp(n.x, n.z); if (c) { n.x = c.x + 1.8; n.z = c.z + 1.2; } }
+      return;
+    }
+    for (i = 0; i < G.raiders.length; i++) {
+      e = G.raiders[i];
+      if (e.dead) { continue; }
+      d = Math.sqrt((e.x - n.x) * (e.x - n.x) + (e.z - n.z) * (e.z - n.z));
+      if (d < td && d < 26) { td = d; tgt = e; }
+    }
+    if (!tgt) {
+      for (i = 0; i < G.animals.length; i++) {
+        e = G.animals[i];
+        if (e.dead || e.kind !== 'jaguar' || e.st !== 'chase') { continue; }
+        d = Math.sqrt((e.x - n.x) * (e.x - n.x) + (e.z - n.z) * (e.z - n.z));
+        if (d < td && d < 14) { td = d; tgt = e; }
+      }
+    }
+    if (tgt) {
+      if (td > 1.6) { moveEntity(n, tgt.x, tgt.z, 3.6, dt, 0.35); }
+      else {
+        n.yaw = Math.atan2(tgt.x - n.x, tgt.z - n.z);
+        if (n.atk <= 0) {
+          n.atk = 1.1; n.act = 0.5;
+          var dmg = 8 + (hasTool('spear') ? 2 : 0);
+          if (tgt.raider) { hitRaider(tgt, dmg); }
+          else { tgt.hp -= dmg; tgt.flash = 0.25; floater(tgt.x, 1.5, tgt.z, '-' + dmg, '#ff9a8a'); if (tgt.hp <= 0) { killAnimal(tgt); } }
+        }
+      }
+      return;
+    }
+    var dp = Math.sqrt((p.x - n.x) * (p.x - n.x) + (p.z - n.z) * (p.z - n.z));
+    var ang = n.wid * 2.1, ox = p.x + Math.cos(ang) * 3.2, oz = p.z + Math.sin(ang) * 3.2;
+    if (dp > 5) { moveEntity(n, ox, oz, dp > 14 ? 5.2 : 3.4, dt, 0.35); }
+    if (n.hp < n.maxhp) { n.hp = Math.min(n.maxhp, n.hp + dt * 1.5); }
+  }
+  /* ciclo da invasao: aviso -> ataque -> fim */
+  function updateRaid(dt) {
+    var st = G.state, r = st.raid, i;
+    if (st.quest.id !== 'q_guerreiros' || st.quest.done) { return; }
+    if (r.state === 'idle') {
+      if (st.stats.camp && st.warriors.length >= 3) {
+        r.state = 'warn'; r.t = D.RAID.delay;
+        G.ui.toast('Batedores avisam: invasores se aproximam! Preparem-se.');
+      }
+    } else if (r.state === 'warn') {
+      r.t -= dt;
+      if (r.t <= 0) {
+        r.state = 'active'; r.left = D.RAID.n; G.raiders = [];
+        for (i = 0; i < D.RAID.n; i++) { G.raiders.push(makeRaider(D.RAID.n, i)); }
+        G.ui.toast('Os invasores chegaram! Defenda a aldeia.');
+      }
+    }
+  }
+
   /* ------------------------------------------------------------------ atualizacao principal */
   G.update = function (dt) {
     if (!G.running) { return; }
@@ -1031,7 +1232,11 @@
     for (i = 0; i < res.length; i++) { if (res[i].shake > 0) { res[i].shake -= dt; } }
 
     /* NPCs e animais */
-    for (i = 0; i < G.npcs.length; i++) { if (G.npcs[i].worker) { updateWorker(G.npcs[i], dt); } else { updateNpc(G.npcs[i], dt); } }
+    for (i = 0; i < G.npcs.length; i++) {
+      if (G.npcs[i].worker) { updateWorker(G.npcs[i], dt); } else if (G.npcs[i].warrior) { updateWarrior(G.npcs[i], dt); } else { updateNpc(G.npcs[i], dt); }
+    }
+    updateRaid(dt);
+    for (i = 0; i < G.raiders.length; i++) { if (!G.raiders[i].dead) { updateRaider(G.raiders[i], dt); } }
     for (i = 0; i < G.animals.length; i++) {
       var an = G.animals[i];
       if (an.dead) {

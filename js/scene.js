@@ -199,8 +199,22 @@
     R.mesh(M.boxUp, s.x, 0.62, s.z, 1.05, 0.09, 0.07, s.rot, 0, C.plank);
     R.mesh(M.boxUp, s.x, 0.3, s.z, 1.05, 0.09, 0.07, s.rot, 0, C.plank);
   }
+  function drawCamp(s) {
+    var i, a, r = 2.0;
+    for (i = 0; i < 9; i++) {
+      a = i * 0.698 + s.rot;
+      if (i === 0) { continue; } // abertura da paliçada
+      R.mesh(M.boxUp, s.x + Math.cos(a) * r, 0, s.z + Math.sin(a) * r, 0.16, 1.5 + (i % 2) * 0.2, 0.16, a, 0, C.wood);
+    }
+    R.mesh(M.boxUp, s.x, 0, s.z, 0.14, 1.3, 0.14, s.rot, 0, C.wood);
+    R.mesh(M.boxUp, s.x, 0.95, s.z, 0.8, 0.1, 0.1, s.rot, 0, C.plank);
+    R.mesh(M.boxUp, s.x, 1.5, s.z, 0.5, 0.45, 0.4, s.rot, 0, C.thatch);
+    R.mesh(M.boxUp, s.x + 0.9, 0, s.z - 0.5, 0.08, 2.4, 0.08, s.rot, 0, C.wood);
+    R.mesh(M.boxUp, s.x + 0.9, 1.65, s.z - 0.5, 0.06, 0.6, 0.6, s.rot, 0, [[170, 40, 36]]);
+  }
   function drawStruct(ob, t) {
     switch (ob.type) {
+      case 'camp': drawCamp(ob); break;
       case 'house': drawHouse(ob); break;
       case 'storage': drawStorage(ob); break;
       case 'workshop': drawWorkshop(ob); break;
@@ -409,7 +423,8 @@
     }
     var ss = st.structs;
     for (i = 0; i < ss.length; i++) { addItem(R.depthOf(ss[i].x, 1, ss[i].z) + (ss[i].type === 'farm' ? 3 : 0), K_STRUCT, ss[i], null); }
-    for (i = 0; i < G.npcs.length; i++) { addItem(R.depthOf(G.npcs[i].x, 1, G.npcs[i].z), K_NPC, G.npcs[i], null); }
+    for (i = 0; i < G.npcs.length; i++) { if (!(G.npcs[i].down > 0)) { addItem(R.depthOf(G.npcs[i].x, 1, G.npcs[i].z), K_NPC, G.npcs[i], null); } }
+    for (i = 0; i < G.raiders.length; i++) { if (!G.raiders[i].dead) { addItem(R.depthOf(G.raiders[i].x, 1, G.raiders[i].z), K_NPC, G.raiders[i], null); } }
     for (i = 0; i < G.animals.length; i++) {
       var an = G.animals[i];
       if (!an.dead) { addItem(R.depthOf(an.x, 1, an.z), K_ANIMAL, an, null); }
@@ -451,7 +466,8 @@
           drawStruct(ob, t);
           break;
         case K_NPC:
-          human(ob.x, ob.z, ob.yaw, ob.pal, ob.phase, ob.mv, ob.act > 0 ? 'work' : null, ob.act > 0 ? (t * 0.9 + ob.x) % 1 : 0, ob.act > 0 ? 'axe' : null, 1);
+          if (ob.warrior || ob.raider) { human(ob.x, ob.z, ob.yaw, ob.pal, ob.phase, ob.mv, ob.act > 0 ? 'attack' : null, ob.act > 0 ? clamp(1 - ob.act / 0.5, 0, 1) : 0, 'spear', 1); }
+          else { human(ob.x, ob.z, ob.yaw, ob.pal, ob.phase, ob.mv, ob.act > 0 ? 'work' : null, ob.act > 0 ? (t * 0.9 + ob.x) % 1 : 0, ob.act > 0 ? 'axe' : null, 1); }
           break;
         case K_ANIMAL:
           animal(ob);
@@ -508,6 +524,21 @@
       if (R.project(aa.x, 1.3, aa.z) > 0) {
         ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(R.px - 20, R.py, 40, 5);
         ctx.fillStyle = '#d94a4a'; ctx.fillRect(R.px - 19, R.py + 1, 38 * clamp(aa.hp / aa.maxhp, 0, 1), 3);
+      }
+    }
+    /* barras de vida de guerreiros e invasores */
+    for (i = 0; i < G.npcs.length; i++) {
+      var wn = G.npcs[i];
+      if (wn.warrior && wn.down <= 0 && wn.hp < wn.maxhp && R.project(wn.x, 2.0, wn.z) > 0) {
+        ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(R.px - 20, R.py + 8, 40, 5);
+        ctx.fillStyle = '#5ab35a'; ctx.fillRect(R.px - 19, R.py + 9, 38 * clamp(wn.hp / wn.maxhp, 0, 1), 3);
+      }
+    }
+    for (i = 0; i < G.raiders.length; i++) {
+      var rr = G.raiders[i];
+      if (!rr.dead && R.project(rr.x, 2.0, rr.z) > 0) {
+        ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(R.px - 20, R.py, 40, 5);
+        ctx.fillStyle = '#d94a4a'; ctx.fillRect(R.px - 19, R.py + 1, 38 * clamp(rr.hp / rr.maxhp, 0, 1), 3);
       }
     }
     /* textos flutuantes */

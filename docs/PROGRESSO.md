@@ -1,6 +1,6 @@
 # Checkpoint de avanço — TEX Origins
 
-**Versão:** 0.3.0-proto · **Avanço físico estimado: 33 %** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 foi publicada e conferida; a 0.3 sobe com este commit.
+**Versão:** 0.4.0-proto · **Avanço físico estimado: 36 %** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.4 sobe com este commit.
 
 O cálculo usa os pesos da especificação e conta apenas o que está **implementado e testado**:
 
@@ -11,14 +11,15 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 | 03 Cenários, personagens, animações | 8 | 3 | Floresta + rio, árvores/palmeiras/pedras/arbustos, humanoide articulado, 2 animais, dia/noite | Variedade, cachoeiras, arte conceitual (imagens não recebidas), mais modelos |
 | 04 Sobrevivência, coleta, inventário | 8 | 6 | Fome/sede/energia/vida, coleta, beber, caça, carne assada, **pesca (vara) e peixe assado**, sementes, inventário | Fibras, clima |
 | 05 Construção, fabricação, agricultura | 10 | 8 | Moradia por etapas, fogueira, **oficina, área de cultivo (plantar/crescer/colher, cresce ao dormir), depósito, cerca contínua**, 5 receitas (2 exigem oficina) | Irrigação, mais receitas, armazenamento com limite |
-| 06 RPG, NPCs, missões | 10 | 5 | Criação de personagem, 8 classes, 10 atributos, nível/XP, 3 NPCs com rotina, **missões 1 e 2 (Capítulo II "A primeira colheita")**, diário, **árvore de habilidades (8 habilidades × 3 níveis, 1 ponto por nível)** | Missões dinâmicas, Capítulos III–VI, trabalhadores delegados |
+| 06 RPG, NPCs, missões | 10 | 7 | Criação de personagem, 8 classes, 10 atributos, nível/XP, 3 NPCs com rotina, **missões 1 e 2 (Capítulo II "A primeira colheita")**, diário, **árvore de habilidades (8 habilidades × 3 níveis, 1 ponto por nível)**, **trabalhadores da aldeia**, **Capítulo III (campo de treino, guerreiros, invasão)** | Missões dinâmicas, Capítulos IV–VI |
 | 07–12 | 56 | 0 | — | Mapa do Brasil, exércitos, economia, diplomacia, dinastia, Telegram/multiplayer, publicação final |
-| **Total** | **100** | **33** | | |
+| **Total** | **100** | **36** | | |
 
 ## Testes executados (Chromium 1243, Playwright, versão 0.2)
 - `workers.js`: 16/16 — contratar, limites, trabalho real simulado (4 min), entrega ao depósito, tarefas, persistência, save antigo.
 - `skills.js`: 8/8 — pontos por nível, limite de 3 níveis, efeito real do Lenhador (+75% de dano no nível 3), migração de save antigo.
 - `chapter2.js`: 24/24 em 3 execuções — oficina, cultivo, pesca, assar peixe, depósito, cerca, missão 2, migração de save antigo.
+- `chapter3.js`: 16/16 — Yara oferece o III, campo, recrutar (custo e limite), aviso e invasão, salvar/carregar durante o ataque, golpe do jogador, guerreiros vencem, missão concluída, dispensar, save antigo.
 - `acceptance.js`: 18/18 em 3 execuções seguidas (critérios 1–14 + subetapas) — teclado/mouse reais.
 - `touch.js`: 12/12 em 2 execuções — eventos `touch` reais (CDP), 667×375.
 - `systems.js`: 14/14 em 2 execuções — NPCs, sobrevivência, água, combate, culinária, onça, desmaio, noite, diálogo, save corrompido, backup, perfis gráficos.
@@ -55,6 +56,14 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - Converse com um trabalhador para abrir o painel. Trocar tarefa e dispensar a qualquer momento.
 - Balanceamento não testado com jogadores: em ~4 min de jogo 2 trabalhadores entregaram ~97 itens, o que pode estar generoso demais.
 - Menu de abas agora rola e mantém a aba ativa visível.
+
+## Novidades da 0.4 — Capítulo III
+- Após o Capítulo II, a Anciã Yara oferece "Iniciar Capítulo III — A defesa da aldeia".
+- Construir → Campo de treino (16 madeira, 10 pedra). Cada campo abriga 3 guerreiros (máx. 6).
+- Mochila → Aldeia → Recrutar guerreiro (6 madeira, 4 pedra). Guerreiros seguem o jogador, atacam invasores e onças; feridos caem e voltam ao campo depois de 25 s (não morrem).
+- Com campo e 3 guerreiros, batedores avisam e, após ~18 s, 5 invasores chegam pela borda do mapa. Quantos restam é salvo; ao salvar/carregar no meio da invasão, o ataque continua.
+- Vencer a invasão conclui a missão (XP, reputação e itens).
+- Balanceamento (vida/dano dos invasores) não foi testado com jogadores reais.
 
 ## Próximas atividades
 1. Publicar a 0.2 na Vercel (e GitHub, quando o acesso for reconectado).

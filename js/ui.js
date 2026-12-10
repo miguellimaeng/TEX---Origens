@@ -252,11 +252,15 @@
     c.drawImage(miniBase, w / 2 + (-Wd.HS - p.x) * k, h / 2 + (-Wd.HS - p.z) * k, Wd.HS * 2 * k, Wd.HS * 2 * k);
     var ss = G.state.structs;
     for (i = 0; i < ss.length; i++) {
-      c.fillStyle = ss[i].type === 'house' ? '#e8c25a' : (ss[i].type === 'fire' ? '#ff8a30' : (ss[i].type === 'farm' ? '#8fd45a' : (ss[i].type === 'fence' ? '#8a6a44' : '#e0e0e0')));
+      c.fillStyle = ss[i].type === 'house' ? '#e8c25a' : (ss[i].type === 'fire' ? '#ff8a30' : (ss[i].type === 'farm' ? '#8fd45a' : (ss[i].type === 'fence' ? '#8a6a44' : (ss[i].type === 'camp' ? '#d94a4a' : '#e0e0e0'))));
       c.fillRect(w / 2 + (ss[i].x - p.x) * k - 3, h / 2 + (ss[i].z - p.z) * k - 3, 6, 6);
     }
+    for (i = 0; i < G.raiders.length; i++) {
+      if (G.raiders[i].dead) { continue; }
+      c.fillStyle = '#ff2a2a'; c.fillRect(w / 2 + (G.raiders[i].x - p.x) * k - 2, h / 2 + (G.raiders[i].z - p.z) * k - 2, 5, 5);
+    }
     for (i = 0; i < G.npcs.length; i++) {
-      c.fillStyle = '#fff27a'; c.beginPath(); c.arc(w / 2 + (G.npcs[i].x - p.x) * k, h / 2 + (G.npcs[i].z - p.z) * k, 3, 0, 6.2832); c.fill();
+      c.fillStyle = G.npcs[i].warrior ? '#ff9a5a' : '#fff27a'; c.beginPath(); c.arc(w / 2 + (G.npcs[i].x - p.x) * k, h / 2 + (G.npcs[i].z - p.z) * k, 3, 0, 6.2832); c.fill();
     }
     for (i = 0; i < G.animals.length; i++) {
       var a = G.animals[i];
@@ -287,10 +291,13 @@
     harvest: 'A mandioca leva cerca de 3 minutos para crescer; dormir na moradia acelera. Depois, use "Colher".',
     fish: 'Com a vara, pare à beira do rio. Se estiver com sede você bebe; com a sede saciada, aparece "Pescar".',
     storage: 'Em "Construir", escolha o Depósito.',
+    camp: 'Em "Construir", escolha o Campo de treino (16 madeira, 10 pedra).',
+    warriors: 'Mochila → Aldeia → Recrutar guerreiro (6 madeira e 4 pedra cada). Cada campo abriga 3.',
+    raid: 'Fique perto dos guerreiros e ataque os invasores. Eles seguem você e lutam ao seu lado.',
     stored: 'Aproxime-se do depósito e use "Guardar tudo".'
   };
   function npcDialog(n) {
-    if (n.worker) { openModal('village'); return; }
+    if (n.worker || n.warrior) { openModal('village'); return; }
     var st = G.state, qp = G.questProgress(), text = '', btns = [], i;
     if (n.id === 'yara') {
       if (!st.flags.metYara) {
@@ -299,8 +306,11 @@
       } else if (st.quest.id === 'q_abrigo' && st.quest.done) {
         text = 'Você ergueu seu abrigo e domou o fogo. Uma comunidade nasce quando alguém decide ficar, e ela precisa de comida, ferramentas e estoque. Quer aprender a plantar, pescar e guardar o que colhe?';
         btns.push({ t: 'Iniciar Capítulo II', fn: function () { G.startQuest2(); } });
+      } else if (st.quest.id === 'q_colheita' && st.quest.done) {
+        text = 'A aldeia tem comida e estoque. Mas ouço rumores: batedores de outros povos rondam a floresta. Uma comunidade rica precisa de quem a defenda, ' + st.name + '. Quer liderar nossos guerreiros?';
+        btns.push({ t: 'Iniciar Capítulo III', fn: function () { G.startQuest3(); } });
       } else if (st.quest.done) {
-        text = 'A aldeia tem comida e estoque. Foi uma bela colheita, ' + st.name + '. Em breve, outros virão.';
+        text = 'Você defendeu a aldeia e conduziu nossos guerreiros, ' + st.name + '. Chegará o dia em que várias aldeias formarão uma nação.';
       } else {
         for (i = 0; i < qp.objs.length; i++) { if (!qp.objs[i].done) { text = HINTS[qp.quest.objectives[i].key]; break; } }
         text = 'Ainda falta algo, ' + st.name + '. ' + text;
@@ -430,6 +440,13 @@
         body += '<div class="list-row"><div class="tx"><b>' + esc(wr.name) + '</b><div class="seg">' + btns + '</div></div><button class="btn" data-act="wfire" data-id="' + wr.id + '">Dispensar</button></div>';
       }
       body += '<div class="note">Dica: converse com um trabalhador para abrir este painel.</div>';
+      var wwhy = G.canRecruit(), wv = st.warriors;
+      body += '<div class="sec">Guerreiros: ' + wv.length + ' / ' + G.warriorCap() + '</div><div class="note">Cada campo de treino abriga 3 guerreiros (máx. ' + D.WARRIOR_MAX + '). Eles seguem você e atacam invasores e onças. Armar um guerreiro custa ' + costHtml(D.WARRIOR_COST) + '</div>';
+      if (wwhy) { body += '<div class="note bad">' + wwhy + '</div>'; }
+      body += '<div class="list-row">' + D.iconImg('sword') + '<div class="tx"><b>Recrutar guerreiro</b><div>Lança, escudo de couro e coragem.</div></div><button class="btn ' + (wwhy ? 'off' : 'gold') + '" data-act="recruit">Recrutar</button></div>';
+      for (i = 0; i < wv.length; i++) {
+        body += '<div class="list-row"><div class="tx"><b>' + esc(wv[i].name) + '</b><div>Guerreiro</div></div><button class="btn" data-act="wardismiss" data-id="' + wv[i].id + '">Dispensar</button></div>';
+      }
     } else if (modalTab === 'skills' && playing) {
       body = '<div class="sec">Pontos disponíveis: <span class="' + (st.player.sp > 0 ? 'good' : '') + '">' + (st.player.sp || 0) + '</span></div><div class="note">Você ganha 1 ponto a cada nível. Cada habilidade vai até o nível ' + D.SKILL_MAX + '.</div>';
       for (i = 0; i < D.SKILLS.length; i++) {
@@ -517,6 +534,8 @@
       case 'hire': G.hireWorker(id); renderModal(); break;
       case 'wtask': G.setWorkerTask(parseInt(id, 10), el.getAttribute('data-t')); renderModal(); break;
       case 'wfire': G.dismissWorker(parseInt(id, 10)); renderModal(); break;
+      case 'recruit': G.recruitWarrior(); renderModal(); break;
+      case 'wardismiss': G.dismissWarrior(parseInt(id, 10)); renderModal(); break;
       case 'build': closeModal(); G.startBuild(id); hudDirty = true; break;
       case 'quality': applyQuality(id); renderModal(); break;
       case 'fps': settings.fps = !settings.fps; saveSettings(); T.setCls($('fps'), 'hidden', !settings.fps); renderModal(); break;
@@ -792,6 +811,7 @@
   G.ui.dialog = function (npc) { npcDialog(npc); };
   G.ui.storage = function (s) { storageDialog(s); };
   G.ui.workshop = function () { openModal('craft'); };
+  G.ui.village = function () { openModal('village'); };
   G.ui.died = function () { toast('Você desmaiou e foi socorrido pela comunidade. Cuidado ao se afastar!'); hudDirty = true; };
   G.ui.questDone = function (q) {
     questDlgSeq++;

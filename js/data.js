@@ -43,11 +43,12 @@
     { id: 'workshop', name: 'Oficina', icon: 'hammer', gate: true, cost: { wood: 10, stone: 6 }, radius: 1.4, desc: 'Bancada para fabricar vara de pesca e enxada.' },
     { id: 'farm', name: 'Área de cultivo', icon: 'manioc', gate: true, cost: { wood: 4 }, radius: 1.6, desc: 'Terra preparada para plantar mandioca. Cresce com o tempo, inclusive enquanto você dorme.' },
     { id: 'storage', name: 'Depósito', icon: 'bag', gate: true, cost: { wood: 10, stone: 2 }, radius: 1.0, desc: 'Guarda recursos e alimentos da comunidade.' },
-    { id: 'fence', name: 'Cerca', icon: 'fence', gate: true, cost: { wood: 2 }, radius: 0.45, desc: 'Peça de cerca de 1 m. Você continua posicionando peças até cancelar.' }
+    { id: 'fence', name: 'Cerca', icon: 'fence', gate: true, cost: { wood: 2 }, radius: 0.45, desc: 'Peça de cerca de 1 m. Você continua posicionando peças até cancelar.' },
+    { id: 'camp', name: 'Campo de treino', icon: 'sword', gate: true, cost: { wood: 16, stone: 10 }, radius: 2.2, desc: 'Paliçada com alvo e bandeira. Abriga 3 guerreiros; é daqui que você comanda a defesa da aldeia.' }
   ];
   /* raio de folga de cada tipo ja construido e raio de colisao com o jogador */
-  D.CLEAR = { house: 2.4, fire: 0.9, workshop: 1.4, farm: 1.6, storage: 1.0, fence: 0.45 };
-  D.COLL = { house: 2.0, fire: 0.55, workshop: 1.0, farm: 0, storage: 0.8, fence: 0.5 };
+  D.CLEAR = { house: 2.4, fire: 0.9, workshop: 1.4, farm: 1.6, storage: 1.0, fence: 0.45, camp: 2.2 };
+  D.COLL = { house: 2.0, fire: 0.55, workshop: 1.0, farm: 0, storage: 0.8, fence: 0.5, camp: 0.7 };
   D.GROW_MIN = 720; // minutos de jogo para a mandioca amadurecer (3 min reais)
 
   /* ---------- povos (fictício / jogabilidade) ---------- */
@@ -77,7 +78,7 @@
   D.CHAPTERS = [
     { n: 'I', name: 'Sobrevivência', ready: true },
     { n: 'II', name: 'O nascimento da comunidade', ready: true },
-    { n: 'III', name: 'O líder de guerreiros', ready: false },
+    { n: 'III', name: 'O líder de guerreiros', ready: true },
     { n: 'IV', name: 'A formação de uma nação', ready: false },
     { n: 'V', name: 'A ascensão das civilizações', ready: false },
     { n: 'VI', name: 'A chegada dos estrangeiros', ready: false }
@@ -116,8 +117,25 @@
         { t: 'Guardar recursos no depósito', key: 'stored', target: 1 }
       ],
       reward: { xp: 220, items: { berry: 5, seed: 3, wood: 10 }, text: 'A aldeia agora tem comida e estoque. Os próximos capítulos chegarão nas próximas versões.' }
+    },
+    {
+      id: 'q_guerreiros', chapter: 'Capítulo III — O líder de guerreiros', title: 'A defesa da aldeia', cat: 'Principal',
+      giver: 'Anciã Yara', place: 'Clareira do Rio',
+      desc: 'Uma aldeia próspera atrai olhares famintos. Erga um campo de treino, reúna guerreiros e esteja pronto: batedores avistaram invasores a caminho.',
+      objectives: [
+        { t: 'Construir um campo de treino', key: 'camp', target: 1 },
+        { t: 'Recrutar 3 guerreiros', key: 'warriors', target: 3 },
+        { t: 'Rechaçar os invasores', key: 'raid', target: 1 }
+      ],
+      reward: { xp: 320, items: { wood: 12, stone: 8, meat: 4 }, text: 'Seus guerreiros agora seguem você e defendem a aldeia. Os próximos capítulos (nação, estratégia e mapa) chegarão nas próximas versões.' }
     }
   ];
+
+  /* ---------- guerreiros e invasores ---------- */
+  D.WARRIOR_COST = { wood: 6, stone: 4 };
+  D.WARRIOR_MAX = 6; // 3 por campo de treino, ate este limite
+  D.WARRIOR_NAMES = ['Aruã', 'Potira', 'Guaraci', 'Ybirá', 'Anhangá', 'Moema', 'Tibiriçá', 'Jandira'];
+  D.RAID = { n: 5, hp: 46, dmg: 5, speed: 2.7, delay: 18 };
 
   /* ---------- habilidades: 1 ponto por nivel, ate 3 niveis cada ---------- */
   D.SKILL_MAX = 3;
