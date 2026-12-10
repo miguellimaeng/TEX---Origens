@@ -1079,9 +1079,29 @@
     return true;
   };
   G.allyCount = function () { var n = 0, k; for (k in G.state.tribes) { if (G.state.tribes.hasOwnProperty(k) && G.state.tribes[k].ally) { n++; } } return n; };
+  /* Etapa 09: manutencao (1 colar a cada 3 soldados) e producao de bens dos territorios conquistados */
+  G.armyUpkeep = function () { return Math.ceil(G.armyCount() / D.ECON.upkeepUnits) * D.ECON.upkeepShell; };
+  G.landGoods = function () {
+    var g = {}, k, o = G.state.map.owned, d;
+    for (k in o) { if (o.hasOwnProperty(k) && o[k]) { d = G.stateDef(k); var it = D.ECON.good[d.reg]; g[it] = (g[it] || 0) + D.ECON.goodPerVal * d.val; } }
+    return g;
+  };
+  G.income = function () { return (G.state.map ? G.mapTribute() : 0) + G.allyCount() * (D.ALLY_TRIBUTE + (G.hasTech('comercio') ? 1 : 0)) + ((G.state.flags.path === 'paz' && G.state.stats.resolved) ? D.PEACE_TRIBUTE : 0); };
+  function econDay() {
+    var st = G.state, up = G.armyUpkeep(), g = G.landGoods(), k, i, u;
+    for (k in g) { if (g.hasOwnProperty(k)) { st.inv[k] = (st.inv[k] || 0) + g[k]; } }
+    if (G.armyCount() > 0) {
+      if (st.inv.shell >= up) { st.inv.shell -= up; G.ui.toast('Manutenção do exército: -' + up + ' colares.'); }
+      else {
+        st.inv.shell = 0;
+        for (i = 0; i < D.UNITS.length; i++) { u = D.UNITS[i].id; if (st.army[u] > 0) { st.army[u]--; G.ui.toast('Sem colares para pagar o exército: um soldado desertou.'); break; } }
+      }
+    }
+  }
   /* a cada novo dia, aliados enviam tributo */
   function newDay() {
     var n = G.allyCount(), mt = G.state.map ? G.mapTribute() : 0;
+    if (G.state.map && G.state.army) { econDay(); }
     if (mt > 0) {
       G.state.inv.shell += mt;
       G.ui.toast('Tributo dos territórios aliados: +' + mt + ' colares de conchas.');

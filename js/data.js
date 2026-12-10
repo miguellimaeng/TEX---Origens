@@ -221,6 +221,8 @@
   ];
   D.ARMY = { baseCap: 8, capPerLand: 4, capPerCamp: 2, rounds: 12, defSoak: 0.15, techAtk: 0.15, lootPerVal: 5 };
   /* forca do defensor de um territorio: cresce com a riqueza e com a distancia ao seu territorio inicial */
+  /* economia (Etapa 09): manutencao do exercito e producao dos territorios conquistados */
+  D.ECON = { upkeepUnits: 3, upkeepShell: 1, good: { N: 'berry', NE: 'manioc', CO: 'meat', SE: 'stone', S: 'wood' }, goodPerVal: 2 };
   D.enemyOf = function (val, dist) { return { hp: 80 + 60 * val + 40 * dist, atk: 12 + 8 * val + 6 * dist, def: 6 + 4 * val + 3 * dist }; };
 
   /* ---------- tecnologias (pesquisadas na Casa do Conselho) e eras ---------- */

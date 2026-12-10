@@ -417,6 +417,9 @@
         '<button class="btn ' + (G.trainWhy(u.id) ? 'off' : 'gold') + '" data-act="train" data-id="' + u.id + '">Treinar</button>' +
         (n > 0 ? '<button class="btn small" data-act="armydismiss" data-id="' + u.id + '">Dispensar</button>' : '') + '</div>';
     }
+    var gd = G.landGoods(), gs = [], gk;
+    for (gk in gd) { if (gd.hasOwnProperty(gk)) { gs.push('+' + gd[gk] + ' ' + esc(D.ITEMS[gk] ? D.ITEMS[gk].name : gk)); } }
+    h += '<div class="note">Finanças por dia: receita +' + G.income() + ' colares · manutenção -' + G.armyUpkeep() + ' · produção dos territórios: ' + (gs.length ? gs.join(', ') : 'nenhuma') + '. Sem colares, soldados desertam.</div>';
     h += '<div class="sec">Territórios para atacar</div>';
     if (!G.mapAvailable()) { h += '<div class="note">O mapa é liberado ao concluir o Capítulo IV.</div>'; }
     for (k = 0; k < D.STATES.length; k++) {
