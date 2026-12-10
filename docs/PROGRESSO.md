@@ -161,3 +161,7 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - `tests/cloud.js` (9/9) usa rede simulada; **o servidor real foi testado só no banco (SQL), não pelo navegador**, porque o ambiente de desenvolvimento não alcança o host do Supabase. A primeira conferência real é abrir o jogo online e usar Ajustes → Nuvem.
 - Limitações: sem proteção contra pontuação falsa (o cliente envia o próprio prestígio); placar é por diversão, não competitivo.
 - Telegram Mini App e multiplayer em tempo real continuam não feitos.
+
+## Decisão do dono do projeto
+
+- **Telegram Mini App adiado** por decisão do dono: o jogo segue como web (navegador/PWA-less) por enquanto. O código mantém a detecção condicional do Telegram em `compat.js`, sem depender dele.
