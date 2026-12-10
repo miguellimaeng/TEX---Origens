@@ -176,6 +176,43 @@
   D.PEACE_TRIBUTE = 3;                        // colares por dia depois da paz
   D.WAR = { n: 6, hp: 62, dmg: 7, speed: 2.9, loot: 20 };
 
+
+  /* ---------- mapa estrategico do Brasil: 26 estados + DF em mosaico geografico (c = coluna, r = linha) ----------
+   * val = riqueza do territorio (1-3). 'ref' = povo de referencia para jogabilidade (nao e uma afirmacao etnografica). */
+  D.REGIONS = { N: { name: 'Norte', col: '#3f8f5a' }, NE: { name: 'Nordeste', col: '#c98a3a' }, CO: { name: 'Centro-Oeste', col: '#a8a23a' }, SE: { name: 'Sudeste', col: '#4f7fc0' }, S: { name: 'Sul', col: '#8a62b8' } };
+  D.STATES = [
+    { id: 'RR', name: 'Roraima', reg: 'N', c: 1, r: 0, ref: 'Yanomami', biome: 'Floresta amazônica e savanas', val: 1 },
+    { id: 'AP', name: 'Amapá', reg: 'N', c: 2, r: 0, ref: 'Wajãpi', biome: 'Floresta e manguezais', val: 1 },
+    { id: 'AM', name: 'Amazonas', reg: 'N', c: 1, r: 1, ref: 'Tikuna', biome: 'Floresta amazônica', val: 3 },
+    { id: 'PA', name: 'Pará', reg: 'N', c: 2, r: 1, ref: 'Munduruku', biome: 'Amazônia e rios caudalosos', val: 3 },
+    { id: 'MA', name: 'Maranhão', reg: 'NE', c: 3, r: 1, ref: 'Guajajara', biome: 'Transição amazônica e cerrado', val: 2 },
+    { id: 'PI', name: 'Piauí', reg: 'NE', c: 4, r: 1, ref: 'Tabajara', biome: 'Caatinga e cerrado', val: 1 },
+    { id: 'CE', name: 'Ceará', reg: 'NE', c: 5, r: 1, ref: 'Tremembé', biome: 'Litoral e caatinga', val: 2 },
+    { id: 'RN', name: 'Rio Grande do Norte', reg: 'NE', c: 6, r: 1, ref: 'Potiguara', biome: 'Litoral e caatinga', val: 1 },
+    { id: 'AC', name: 'Acre', reg: 'N', c: 0, r: 2, ref: 'Huni Kuin', biome: 'Floresta amazônica', val: 1 },
+    { id: 'RO', name: 'Rondônia', reg: 'N', c: 1, r: 2, ref: 'Suruí', biome: 'Floresta amazônica', val: 2 },
+    { id: 'MT', name: 'Mato Grosso', reg: 'CO', c: 2, r: 2, ref: 'Xavante', biome: 'Cerrado, Pantanal e Amazônia', val: 3 },
+    { id: 'TO', name: 'Tocantins', reg: 'N', c: 3, r: 2, ref: 'Xerente', biome: 'Cerrado', val: 2 },
+    { id: 'BA', name: 'Bahia', reg: 'NE', c: 4, r: 2, ref: 'Pataxó', biome: 'Mata Atlântica, caatinga e cerrado', val: 3 },
+    { id: 'PE', name: 'Pernambuco', reg: 'NE', c: 5, r: 2, ref: 'Xukuru', biome: 'Litoral e agreste', val: 2 },
+    { id: 'PB', name: 'Paraíba', reg: 'NE', c: 6, r: 2, ref: 'Potiguara', biome: 'Litoral e agreste', val: 1 },
+    { id: 'MS', name: 'Mato Grosso do Sul', reg: 'CO', c: 2, r: 3, ref: 'Terena', biome: 'Pantanal e cerrado', val: 2 },
+    { id: 'GO', name: 'Goiás', reg: 'CO', c: 3, r: 3, ref: 'Karajá', biome: 'Cerrado', val: 2 },
+    { id: 'DF', name: 'Distrito Federal', reg: 'CO', c: 4, r: 3, ref: 'Povos do Cerrado', biome: 'Cerrado', val: 1 },
+    { id: 'MG', name: 'Minas Gerais', reg: 'SE', c: 5, r: 3, ref: 'Maxakali', biome: 'Cerrado e Mata Atlântica', val: 3 },
+    { id: 'AL', name: 'Alagoas', reg: 'NE', c: 6, r: 3, ref: 'Wassu', biome: 'Litoral e agreste', val: 1 },
+    { id: 'SE', name: 'Sergipe', reg: 'NE', c: 7, r: 3, ref: 'Xokó', biome: 'Litoral e agreste', val: 1 },
+    { id: 'PR', name: 'Paraná', reg: 'S', c: 2, r: 4, ref: 'Kaingang', biome: 'Mata de araucárias', val: 2 },
+    { id: 'SP', name: 'São Paulo', reg: 'SE', c: 3, r: 4, ref: 'Guarani', biome: 'Mata Atlântica e cerrado', val: 3 },
+    { id: 'RJ', name: 'Rio de Janeiro', reg: 'SE', c: 4, r: 4, ref: 'Tupinambá', biome: 'Mata Atlântica e litoral', val: 2 },
+    { id: 'ES', name: 'Espírito Santo', reg: 'SE', c: 5, r: 4, ref: 'Tupiniquim', biome: 'Mata Atlântica e litoral', val: 1 },
+    { id: 'SC', name: 'Santa Catarina', reg: 'S', c: 2, r: 5, ref: 'Xokleng', biome: 'Mata Atlântica e araucárias', val: 2 },
+    { id: 'RS', name: 'Rio Grande do Sul', reg: 'S', c: 2, r: 6, ref: 'Kaingang', biome: 'Pampa e mata de araucárias', val: 2 }
+  ];
+  /* territorio inicial de cada povo jogavel */
+  D.HOME = { guarani: 'SP', tupinamba: 'RJ', pataxo: 'BA', munduruku: 'PA' };
+  D.MAP = { exploreCost: { shell: 2 }, relCost: 3, grid: { cols: 8, rows: 7 }, unlockIdx: 3 }; // relCost = colares por ponto de riqueza; unlockIdx = missao cujo fim libera o mapa (Capitulo IV)
+
   /* ---------- tecnologias (pesquisadas na Casa do Conselho) e eras ---------- */
   D.TECHS = [
     { id: 'agri', name: 'Roça aprimorada', cost: { shell: 4, wood: 10 }, desc: 'Cultivo 30% mais rápido e +1 mandioca por colheita.' },

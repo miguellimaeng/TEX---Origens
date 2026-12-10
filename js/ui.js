@@ -353,9 +353,42 @@
     return names[ns + ew] || 'perto';
   }
   /* posicao da missao atual na campanha (0 = Capitulo I) */
+  var mapSel = null;
   function questIndex() {
     for (var i = 0; i < D.QUESTS.length; i++) { if (D.QUESTS[i].id === G.state.quest.id) { return i; } }
     return 0;
+  }
+  /* ---------- mapa estrategico do Brasil ---------- */
+  var MAP_ICON = { home: '★', allied: '✔', explored: '•', frontier: '?', unknown: '' };
+  var MAP_STATUS = { home: 'Seu território', allied: 'Aliado', explored: 'Explorado', frontier: 'Inexplorado (ao alcance)', unknown: 'Desconhecido' };
+  function mapHtml() {
+    var st = G.state, i, h = '', sel, d, s, g = D.MAP.grid, tw = 100 / g.cols, th = 100 / g.rows;
+    if (!G.mapAvailable()) {
+      return '<div class="sec">Mapa estratégico do Brasil</div><div class="note">O mapa é liberado ao concluir o Capítulo IV (Povos do rio). Quando seu povo ganhar aliados, você poderá explorar os 26 estados e o Distrito Federal.</div>';
+    }
+    if (!mapSel || !G.stateDef(mapSel)) { mapSel = st.map.home; }
+    h += '<div class="sec">Mapa estratégico do Brasil</div><div class="note">Mosaico dos 26 estados e do DF (posição aproximada). Explorados: ' + G.mapCount('explored') + ' / ' + D.STATES.length + ' · Aliados: ' + G.mapCount('allied') + ' · Tributo diário: +' + G.mapTribute() + ' colares.</div>';
+    h += '<div class="mapbox"><div class="mapsq"><div class="mapgrid">';
+    for (i = 0; i < D.STATES.length; i++) {
+      d = D.STATES[i]; s = G.stateStatus(d.id);
+      var known = s !== 'unknown', col = D.REGIONS[d.reg].col;
+      h += '<button class="mtile ' + s + (d.id === mapSel ? ' sel' : '') + '" data-act="mapsel" data-id="' + d.id + '" style="left:' + (d.c * tw) + '%;top:' + (d.r * th) + '%;width:' + tw + '%;height:' + th + '%;' + (known ? 'background:' + col + ';' : '') + '"><span class="mi">' + (known || s === 'frontier' ? d.id : '') + '</span><span class="ms">' + MAP_ICON[s] + '</span></button>';
+    }
+    h += '</div></div></div>';
+    sel = G.stateDef(mapSel); s = G.stateStatus(sel.id);
+    h += '<div class="list-row"><div class="tx"><b>' + (s === 'unknown' ? 'Território desconhecido' : esc(sel.name)) + '</b>' +
+      '<div>' + MAP_STATUS[s] + (s !== 'unknown' ? ' · ' + D.REGIONS[sel.reg].name : '') + '</div>';
+    if (s !== 'unknown' && s !== 'frontier') {
+      h += '<div class="note">Povo de referência: ' + esc(sel.ref) + ' · Bioma: ' + esc(sel.biome) + ' · Riqueza: ' + sel.val + '/3</div>';
+    }
+    if (s === 'frontier') { h += '<div class="note">Uma expedição revela o povo e o bioma. Custo: ' + costHtml(D.MAP.exploreCost) + '</div>'; }
+    if (s === 'explored') { h += '<div class="note">Estabelecer relações custa ' + G.relCost(sel.id) + ' colares e rende ' + Math.ceil(sel.val / 2) + ' colar(es) de tributo por dia.</div>'; }
+    h += '</div>';
+    if (s === 'frontier') { h += '<button class="btn ' + (G.exploreWhy(sel.id) ? 'off' : 'gold') + '" data-act="mapexplore" data-id="' + sel.id + '">Explorar</button>'; }
+    if (s === 'explored') { h += '<button class="btn ' + (G.relWhy(sel.id) ? 'off' : 'gold') + '" data-act="maprel" data-id="' + sel.id + '">Estabelecer relações</button>'; }
+    h += '</div>';
+    h += '<div class="note">Legenda: ★ seu território · ✔ aliado · • explorado · ? ao alcance · cores = regiões (Norte, Nordeste, Centro-Oeste, Sudeste, Sul). Exércitos e conquista chegam na próxima etapa.</div>';
+    return h;
   }
   function strangerDialog(n) {
     var st = G.state, text, btns = [];
@@ -450,7 +483,7 @@
   function closeDialog() { dialogOpen = false; $('dialog').classList.add('hidden'); }
 
   /* ---------- modal ---------- */
-  var TABS = [['inv', 'Inventário'], ['craft', 'Fabricar'], ['build', 'Construir'], ['profile', 'Perfil'], ['village', 'Aldeia'], ['skills', 'Habilidades'], ['journal', 'Diário'], ['settings', 'Ajustes'], ['diag', 'Diagnóstico']];
+  var TABS = [['inv', 'Inventário'], ['craft', 'Fabricar'], ['build', 'Construir'], ['profile', 'Perfil'], ['village', 'Aldeia'], ['map', 'Mapa'], ['skills', 'Habilidades'], ['journal', 'Diário'], ['settings', 'Ajustes'], ['diag', 'Diagnóstico']];
   function openModal(tab) {
     modalOpen = true; modalTab = tab || 'inv';
     G.input.ix = 0; G.input.iy = 0; G.input.interact = false; G.input.attack = false;
@@ -559,6 +592,8 @@
       for (i = 0; i < wv.length; i++) {
         body += '<div class="list-row"><div class="tx"><b>' + esc(wv[i].name) + '</b><div>Guerreiro</div></div><button class="btn" data-act="wardismiss" data-id="' + wv[i].id + '">Dispensar</button></div>';
       }
+    } else if (modalTab === 'map' && playing) {
+      body = mapHtml();
     } else if (modalTab === 'skills' && playing) {
       body = '<div class="sec">Pontos disponíveis: <span class="' + (st.player.sp > 0 ? 'good' : '') + '">' + (st.player.sp || 0) + '</span></div><div class="note">Você ganha 1 ponto a cada nível. Cada habilidade vai até o nível ' + D.SKILL_MAX + '.</div>';
       for (i = 0; i < D.SKILLS.length; i++) {
@@ -654,6 +689,9 @@
       case 'wfire': G.dismissWorker(parseInt(id, 10)); renderModal(); break;
       case 'recruit': G.recruitWarrior(); renderModal(); break;
       case 'research': G.research(id); renderModal(); break;
+      case 'mapsel': mapSel = id; renderModal(); break;
+      case 'mapexplore': G.exploreState(id); renderModal(); break;
+      case 'maprel': G.relState(id); renderModal(); break;
       case 'wardismiss': G.dismissWarrior(parseInt(id, 10)); renderModal(); break;
       case 'build': closeModal(); G.startBuild(id); hudDirty = true; break;
       case 'quality': applyQuality(id); renderModal(); break;

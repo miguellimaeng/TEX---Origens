@@ -28,6 +28,11 @@
     for (k in D.ITEMS) { if (D.ITEMS.hasOwnProperty(k)) { inv[k] = 0; } }
     return inv;
   }
+  function newMap(civId) {
+    var home = D.HOME[civId] || 'SP', ex = {};
+    ex[home] = true;
+    return { home: home, explored: ex, allied: {} };
+  }
   function newState(slot, o) {
     var cls = null, i;
     for (i = 0; i < D.CLASSES.length; i++) { if (D.CLASSES[i].id === o.cls) { cls = D.CLASSES[i]; } }
@@ -51,7 +56,8 @@
       time: 7 * 60, day: 1,
       stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0, met: 0, choice: 0, resolved: 0 },
       quest: { id: 'q_abrigo', done: false },
-      res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }, tribes: {}, techs: {}, war: { state: 'idle', left: 0 }
+      res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }, tribes: {}, techs: {}, war: { state: 'idle', left: 0 },
+      map: newMap(civ.id)
     };
   }
 
@@ -109,6 +115,7 @@
     if (!s.tribes) { s.tribes = {}; }
     if (!s.techs) { s.techs = {}; }
     if (!s.war) { s.war = { state: 'idle', left: 0 }; }
+    if (!s.map) { s.map = newMap(s.civ); }
     if (typeof s.player.sp !== 'number') {
       var spent = 0, sk;
       for (sk in s.skills) { if (s.skills.hasOwnProperty(sk)) { spent += s.skills[sk]; } }
@@ -1071,7 +1078,11 @@
   G.allyCount = function () { var n = 0, k; for (k in G.state.tribes) { if (G.state.tribes.hasOwnProperty(k) && G.state.tribes[k].ally) { n++; } } return n; };
   /* a cada novo dia, aliados enviam tributo */
   function newDay() {
-    var n = G.allyCount();
+    var n = G.allyCount(), mt = G.state.map ? G.mapTribute() : 0;
+    if (mt > 0) {
+      G.state.inv.shell += mt;
+      G.ui.toast('Tributo dos territórios aliados: +' + mt + ' colares de conchas.');
+    }
     if (G.state.flags.path === 'paz' && G.state.stats.resolved && G.state.inv) {
       G.state.inv.shell += D.PEACE_TRIBUTE;
       G.ui.toast('Comércio com os estrangeiros: +' + D.PEACE_TRIBUTE + ' colares de conchas.');
@@ -1082,6 +1093,75 @@
       G.ui.toast('Tributo dos aliados: +' + tv + ' colares de conchas.');
     }
   }
+  /* ------------------------------------------------------------------ mapa estrategico do Brasil (Etapa 07) */
+  G.stateDef = function (id) { for (var i = 0; i < D.STATES.length; i++) { if (D.STATES[i].id === id) { return D.STATES[i]; } } return null; };
+  /* liberado ao concluir o Capitulo IV */
+  G.mapAvailable = function () {
+    var q = G.state.quest, i, idx = 0;
+    for (i = 0; i < D.QUESTS.length; i++) { if (D.QUESTS[i].id === q.id) { idx = i; } }
+    return idx > D.MAP.unlockIdx || (idx === D.MAP.unlockIdx && q.done);
+  };
+  function mapNear(id) {
+    var d = G.stateDef(id), m = G.state.map, k, o;
+    for (k in m.explored) { if (m.explored.hasOwnProperty(k) && m.explored[k]) { o = G.stateDef(k); if (o && o.id !== id && Math.abs(o.c - d.c) <= 1 && Math.abs(o.r - d.r) <= 1) { return true; } } }
+    return false;
+  }
+  /* home | allied | explored | frontier (pode ser explorado) | unknown */
+  G.stateStatus = function (id) {
+    var m = G.state.map;
+    if (id === m.home) { return 'home'; }
+    if (m.allied[id]) { return 'allied'; }
+    if (m.explored[id]) { return 'explored'; }
+    return mapNear(id) ? 'frontier' : 'unknown';
+  };
+  G.exploreWhy = function (id) {
+    var st = G.state, s = G.stateStatus(id);
+    if (!G.mapAvailable()) { return 'O mapa é liberado ao concluir o Capítulo IV.'; }
+    if (s === 'unknown') { return 'Longe demais: explore os territórios vizinhos primeiro.'; }
+    if (s !== 'frontier') { return 'Território já explorado.'; }
+    if (!G.canAfford(D.MAP.exploreCost)) { return 'A expedição custa 2 colares de conchas.'; }
+    return '';
+  };
+  G.exploreState = function (id) {
+    var st = G.state, why = G.exploreWhy(id), k;
+    if (why) { G.ui.toast(why); return false; }
+    for (k in D.MAP.exploreCost) { if (D.MAP.exploreCost.hasOwnProperty(k)) { st.inv[k] -= D.MAP.exploreCost[k]; } }
+    st.map.explored[id] = true; G.addXp(20);
+    G.ui.toast('Expedição concluída: ' + G.stateDef(id).name + ' explorado.');
+    G.ui.refresh(); G.save(false);
+    return true;
+  };
+  G.relCost = function (id) { return D.MAP.relCost * G.stateDef(id).val; };
+  G.relWhy = function (id) {
+    var s = G.stateStatus(id);
+    if (!G.mapAvailable()) { return 'O mapa é liberado ao concluir o Capítulo IV.'; }
+    if (s === 'home') { return 'Este é o seu território.'; }
+    if (s === 'allied') { return 'Já são aliados.'; }
+    if (s !== 'explored') { return 'Explore o território antes de estabelecer relações.'; }
+    if (G.state.inv.shell < G.relCost(id)) { return 'Faltam colares de conchas: ' + G.relCost(id) + '.'; }
+    return '';
+  };
+  G.relState = function (id) {
+    var st = G.state, why = G.relWhy(id);
+    if (why) { G.ui.toast(why); return false; }
+    st.inv.shell -= G.relCost(id); st.map.allied[id] = true;
+    st.player.prestige += G.stateDef(id).val; G.addXp(40 + 10 * G.stateDef(id).val);
+    G.ui.toast('Relações estabelecidas com o povo ' + G.stateDef(id).ref + ' (' + G.stateDef(id).name + ').');
+    G.ui.refresh(); G.save(false);
+    return true;
+  };
+  G.mapCount = function (kind) {
+    var n = 0, k, m = G.state.map, src = kind === 'allied' ? m.allied : m.explored;
+    for (k in src) { if (src.hasOwnProperty(k) && src[k]) { n++; } }
+    return n;
+  };
+  /* tributo diario dos territorios aliados: ceil(riqueza / 2) colares cada */
+  G.mapTribute = function () {
+    var t = 0, k, m = G.state.map;
+    for (k in m.allied) { if (m.allied.hasOwnProperty(k) && m.allied[k]) { t += Math.ceil(G.stateDef(k).val / 2); } }
+    return t;
+  };
+
   /* ------------------------------------------------------------------ tecnologias e eras (Capitulo V) */
   G.hasTech = function (id) { return !!(G.state && G.state.techs && G.state.techs[id]); };
   G.techCount = function () { var n = 0, k; if (!G.state || !G.state.techs) { return 0; } for (k in G.state.techs) { if (G.state.techs.hasOwnProperty(k) && G.state.techs[k]) { n++; } } return n; };
