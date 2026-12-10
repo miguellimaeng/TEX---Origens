@@ -37,7 +37,7 @@ function check(n, ok, extra) { res.push(ok); console.log((ok ? 'PASS' : 'FAIL') 
   const rl = await G(() => { const g = TEX.Game; g.exploreState('RJ'); const s0 = g.state.inv.shell, c = g.relCost('RJ'); const ok = g.relState('RJ'); return [ok, c, s0 - g.state.inv.shell, g.stateStatus('RJ'), g.mapTribute()]; });
   check('Relações com RJ (riqueza 2) custam 6 e rendem 1 colar/dia', rl[0] && rl[1] === 6 && rl[2] === 6 && rl[3] === 'allied' && rl[4] === 1, JSON.stringify(rl));
   check('Não aliar com território inexplorado', (await G(() => TEX.Game.relState('PR'))) === false);
-  const tr = await G(() => { const g = TEX.Game; g.exploreState('MG'); g.relState('MG'); const s0 = g.state.inv.shell, t = g.mapTribute(); g.state.time = 1439; for (let i = 0; i < 12; i++) { g.update(0.1); } return [t, g.state.inv.shell - s0]; });
+  const tr = await G(() => { const g = TEX.Game; g.exploreState('MG'); g.relState('MG'); const s0 = g.state.inv.shell, t = g.mapTribute(); Math.random = () => 0.99; g.state.time = 1439; for (let i = 0; i < 12; i++) { g.update(0.1); } return [t, g.state.inv.shell - s0]; });
   check('Tributo diário soma os aliados (RJ 1 + MG 2 = 3)', tr[0] === 3 && tr[1] === 3, JSON.stringify(tr));
 
   // interface

@@ -703,6 +703,10 @@
         body += '<div class="sec">Salvamento</div><div class="seg"><button class="btn gold" data-act="savenow">Salvar agora</button><button class="btn" data-act="export">Exportar backup</button><button class="btn" data-act="menu">Menu principal</button></div>';
         body += '<div class="note">Salvamento automático a cada 25 s e ao concluir etapas. ' + (T.store.ok ? '' : '<span class="bad">Armazenamento local indisponível neste navegador: use Exportar backup.</span>') + '</div>';
       }
+      body += '<div class="sec">Nuvem (opcional)</div><div class="note">Seu código de nuvem: <b>' + esc(T.Cloud ? T.Cloud.code() : '') + '</b><br>Guarde-o: com ele você continua o jogo em outro aparelho. Quem souber o código acessa o save, então não o compartilhe. O jogo funciona normalmente sem nuvem.</div>' +
+        '<div class="seg">' + (playing ? '<button class="btn gold" data-act="cloudsave">Enviar save</button><button class="btn" data-act="cloudscore">Enviar pontuação</button>' : '') + '<button class="btn" data-act="cloudtop">Ver placar</button></div>' +
+        '<div class="seg">Baixar save para o espaço: <button class="btn" data-act="cloudload" data-i="1">1</button><button class="btn" data-act="cloudload" data-i="2">2</button><button class="btn" data-act="cloudload" data-i="3">3</button></div>' +
+        '<input class="bk" id="cloud-code" placeholder="Usar outro código de nuvem (opcional)" style="min-height:2.4rem"><div class="seg"><button class="btn" data-act="cloudcode">Usar este código</button></div><div id="cloud-out" class="note"></div>';
       body += '<div class="sec">Importar backup</div><textarea class="bk" id="import-text" placeholder="Cole aqui o texto do backup"></textarea><div class="seg">Importar para o espaço: <button class="btn" data-act="import" data-i="1">1</button><button class="btn" data-act="import" data-i="2">2</button><button class="btn" data-act="import" data-i="3">3</button></div>';
       body += '<div class="sec">Controles</div><div class="note">Toque: joystick à esquerda, arraste a tela para girar a câmera, pinça para zoom. Teclado: WASD andar, Shift correr, E interagir, F ou Espaço atacar, B construir, I inventário, C fabricar, J diário, setas giram a câmera, Esc menu.</div>';
     } else if (modalTab === 'diag') {
@@ -784,8 +788,30 @@
         var err = G.importSave(txt, i);
         toast(err ? err : 'Backup importado no espaço ' + i + '. Use Continuar para jogar.');
         break;
+      case 'cloudsave': cloudDo('Enviando…', function (cb) { T.Cloud.save(cb); }, 'Save enviado para a nuvem.'); break;
+      case 'cloudscore': cloudDo('Enviando…', function (cb) { T.Cloud.submit(cb); }, 'Pontuação enviada ao placar.'); break;
+      case 'cloudload': cloudDo('Baixando…', function (cb) { T.Cloud.load(i, cb); }, 'Save baixado no espaço ' + i + '. Use Continuar para jogar.'); break;
+      case 'cloudcode':
+        if (T.Cloud.setCode($('cloud-code').value)) { renderModal(); toast('Código de nuvem alterado neste aparelho.'); } else { toast('Código inválido.'); }
+        break;
+      case 'cloudtop':
+        $('cloud-out').textContent = 'Carregando placar…';
+        T.Cloud.top(function (err, rows) {
+          var k, h = '<b>Placar de dinastias</b><br>';
+          if (err) { $('cloud-out').textContent = err; return; }
+          if (!rows || !rows.length) { h += 'Ainda não há pontuações.'; }
+          for (k = 0; rows && k < rows.length; k++) { h += (k + 1) + '. ' + esc(rows[k].name) + ' — ' + rows[k].prestige + ' prestígio · ' + rows[k].lands + ' territórios' + (rows[k].won ? ' · ascendeu' : '') + '<br>'; }
+          $('cloud-out').innerHTML = h;
+        });
+        break;
       case 'menu': closeModal(); backToTitle(); break;
     }
+  }
+  function cloudDo(msg, fn, okMsg) {
+    var out = $('cloud-out');
+    if (!T.Cloud) { toast('Nuvem indisponível.'); return; }
+    if (out) { out.textContent = msg; }
+    fn(function (err) { if (out) { out.textContent = err ? err : okMsg; } toast(err ? err : okMsg); });
   }
   function goFullscreen() {
     var el = document.documentElement;

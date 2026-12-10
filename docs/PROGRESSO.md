@@ -1,6 +1,6 @@
 # Checkpoint de avanço — TEX Origins
 
-**Versão:** 0.12.0-proto · **Avanço físico estimado: 85 % (single-player completo; faltam Telegram/multiplayer e teste em aparelhos reais)** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.7 foi enviada ao GitHub; a 0.8 foi enviada; a 0.9 foi enviada; a 0.10 foi enviada; a 0.11 foi enviada e o deploy da Vercel conferido como READY (commit 4926efe, assim como 0.4 a 0.10); a 0.12 sobe com este commit.
+**Versão:** 0.13.0-proto · **Avanço físico estimado: 85 % (single-player completo; faltam Telegram/multiplayer e teste em aparelhos reais)** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.7 foi enviada ao GitHub; a 0.8 foi enviada; a 0.9 foi enviada; a 0.10 foi enviada; a 0.11 foi enviada e o deploy da Vercel conferido como READY (commit 4926efe, assim como 0.4 a 0.10); a 0.12 sobe com este commit.
 
 O cálculo usa os pesos da especificação e conta apenas o que está **implementado e testado**:
 
@@ -145,8 +145,19 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 
 **Pendente / não verificado:**
 1. **Teste em aparelhos reais** (iPad iOS 10, iPhone 6s, Android). Compatibilidade com iOS 10 NÃO comprovada.
-2. **Telegram Mini App, Supabase e multiplayer** — exigem credenciais e autorização do dono do projeto; não iniciados.
+2. **Telegram Mini App e multiplayer** — não iniciados (exigem credenciais/autorização). Nuvem opcional (save e placar) feita na 0.13.
 3. **Equilíbrio** de sobrevivência, ataques, guerra, preços, tributo, manutenção, eventos e metas de vitória — todos números iniciais.
 4. **Deployment Protection** da Vercel segue ligada: o link público pode exigir login até o dono autorizar desligá-la.
 5. Batalhas do mapa são resolvidas em relatório de texto (sem cena 3D), ainda não há visão de comandante/batalha em tempo real, casamento/sucessão, instalação como app (sem Service Worker, por compatibilidade).
 6. Arte, áudio e textos finais são provisórios.
+
+## Novidades da 0.13 — Nuvem opcional (Supabase)
+
+- Projeto Supabase **separado** `tex-origins` (região sa-east-1, ref `vmzfqtfkwcwqsyjxzmby`). Não usa as tabelas de outros projetos.
+- Tabelas `saves` e `scores` com RLS ligado e **sem acesso direto** (nem leitura) para `anon`/`authenticated`. O acesso é só pelas funções `cloud_save`, `cloud_load`, `submit_score`, `top_scores`.
+- O jogador tem um **código de nuvem** aleatório por aparelho; o servidor guarda apenas o hash SHA-256. Quem souber o código acessa o save (é uma senha). Sem login de e-mail ainda.
+- Ajustes → Nuvem: enviar save, baixar save para um espaço, enviar pontuação, ver placar. O jogo funciona normalmente sem nuvem (single-player independente).
+- No navegador vai só a chave **pública** (publishable). Nenhum segredo no repositório.
+- `tests/cloud.js` (9/9) usa rede simulada; **o servidor real foi testado só no banco (SQL), não pelo navegador**, porque o ambiente de desenvolvimento não alcança o host do Supabase. A primeira conferência real é abrir o jogo online e usar Ajustes → Nuvem.
+- Limitações: sem proteção contra pontuação falsa (o cliente envia o próprio prestígio); placar é por diversão, não competitivo.
+- Telegram Mini App e multiplayer em tempo real continuam não feitos.
