@@ -12,7 +12,7 @@ function check(n, name, ok, extra) { results.push(ok); console.log((ok ? 'PASS' 
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
   const G = (fn, a) => page.evaluate(fn, a);
-  await page.goto('http://localhost:8765/index.html'); await page.waitForTimeout(800);
+  await page.goto((process.env.BASE || 'http://localhost:8765') + '/index.html'); await page.waitForTimeout(800);
   await page.screenshot({ path: OUT + '/10-phone-title.png' });
   await page.tap('#m-new'); await page.tap('[data-act="slot-new"][data-i="2"]');
   await page.tap('#create-go'); await page.waitForTimeout(600);

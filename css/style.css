@@ -128,7 +128,7 @@ img.ico { width: 1.5rem; height: 1.5rem; vertical-align: middle; }
 #modal { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.6); z-index: 40; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
 .modal-box { position: relative; width: 52rem; max-width: 96vw; height: 88vh; max-height: 36rem; background: rgba(24,17,10,.97); border: 2px solid #c9a24a; border-radius: 0.9rem; padding: 3.6rem 1rem 3.8rem; box-shadow: 0 8px 30px #000; }
 #tabs { position: absolute; left: 0; right: 0; top: 0; padding: 0.4rem 0.4rem 0; white-space: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-#tabs .tab { font-family: inherit; -webkit-appearance: none; display: inline-block; padding: 0.55rem 0.9rem; margin-right: 0.25rem; border: 2px solid #5a4630; border-bottom: none; border-radius: 0.5rem 0.5rem 0 0; background: rgba(60,44,26,.7); color: #d9c898; font-weight: bold; font-size: 0.9rem; cursor: pointer; }
+#tabs .tab { font-family: inherit; -webkit-appearance: none; display: inline-block; padding: 0.55rem 0.7rem; margin-right: 0.25rem; border: 2px solid #5a4630; border-bottom: none; border-radius: 0.5rem 0.5rem 0 0; background: rgba(60,44,26,.7); color: #d9c898; font-weight: bold; font-size: 0.9rem; cursor: pointer; }
 #tabs .tab.sel { background: #b8923c; color: #2a1c06; border-color: #ffe08a; }
 #modal-body { height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0.2rem 0.4rem; }
 .modal-box .close { position: absolute; right: 0.8rem; bottom: 0.7rem; }

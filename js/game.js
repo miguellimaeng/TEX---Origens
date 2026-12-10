@@ -51,7 +51,7 @@
       time: 7 * 60, day: 1,
       stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0 },
       quest: { id: 'q_abrigo', done: false },
-      res: {}, structs: [], flags: {}, nextStructId: 1
+      res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1
     };
   }
 
@@ -101,6 +101,8 @@
     if (!s.stats) { s.stats = {}; }
     for (k in ds) { if (ds.hasOwnProperty(k) && typeof s.stats[k] !== 'number') { s.stats[k] = 0; } }
     if (!s.skills) { s.skills = {}; }
+    if (!s.workers) { s.workers = []; }
+    if (!s.nextWorkerId) { s.nextWorkerId = s.workers.length + 1; }
     if (typeof s.player.sp !== 'number') {
       var spent = 0, sk;
       for (sk in s.skills) { if (s.skills.hasOwnProperty(sk)) { spent += s.skills[sk]; } }
@@ -158,6 +160,22 @@
       { id: 'jaci', name: 'Jaci', role: 'Pescadora', x: 8, z: 8, hx: 8, hz: 8, pal: { skin: [160, 112, 76], cloth: [52, 120, 150], hair: [26, 18, 14] }, st: 'idle', t: 1, yaw: 4, phase: 0, mv: 0, act: 0 },
       { id: 'kaua', name: 'Kauã', role: 'Caçador', x: -12, z: 7, hx: -12, hz: 7, pal: { skin: [140, 96, 64], cloth: [60, 120, 70], hair: [20, 14, 10] }, st: 'idle', t: 3, yaw: 1, phase: 0, mv: 0, act: 0 }
     ];
+    spawnWorkers();
+  }
+  function workerPal(i) {
+    var sk = D.SKIN_TONES[i % D.SKIN_TONES.length], cl = D.CLOTH_COLORS[(i * 2 + 1) % D.CLOTH_COLORS.length];
+    return { skin: sk, cloth: cl, hair: [26, 18, 14] };
+  }
+  /* recria no mundo os trabalhadores salvos (posicao nao e salva: reaparecem no deposito) */
+  function spawnWorkers() {
+    var st = G.state, i;
+    if (!st || !st.workers) { return; }
+    for (i = 0; i < st.workers.length; i++) { G.npcs.push(makeWorker(st.workers[i])); }
+  }
+  function makeWorker(w) {
+    var sto = nearestStorage(G.state.player.x, G.state.player.z), bx = sto ? sto.x : Wd.START.x, bz = sto ? sto.z : Wd.START.z;
+    return { id: 'w' + w.id, wid: w.id, worker: true, task: w.task, name: w.name, role: 'Trabalhador', x: bx + 1.5, z: bz + 1.5, hx: bx, hz: bz, pal: workerPal(w.id),
+      st: 'idle', t: 1, yaw: 0, phase: 0, mv: 0, act: 0, job: null, carry: null };
   }
   function randomSpot(minFromStart, nearRiver) {
     for (var i = 0; i < 80; i++) {
@@ -723,6 +741,126 @@
   }
 
   /* ------------------------------------------------------------------ IA */
+  /* ------------------------------------------------------------------ trabalhadores */
+  function nearestStorage(x, z) {
+    var ss = G.state.structs, i, best = null, bd = 1e12;
+    for (i = 0; i < ss.length; i++) {
+      if (ss[i].type !== 'storage') { continue; }
+      var d = (ss[i].x - x) * (ss[i].x - x) + (ss[i].z - z) * (ss[i].z - z);
+      if (d < bd) { bd = d; best = ss[i]; }
+    }
+    return best;
+  }
+  G.workerCap = function () {
+    var n = 0, i, ss = G.state.structs;
+    for (i = 0; i < ss.length; i++) { if (ss[i].type === 'house' && ss[i].prog >= 1) { n++; } }
+    return Math.min(D.WORKER_MAX, n * 2);
+  };
+  G.workerCount = function () { return G.state.workers.length; };
+  G.canHire = function () {
+    var q = G.state.quest;
+    if (q.id === 'q_abrigo') { return 'Conclua o Capítulo I para chamar trabalhadores.'; }
+    if (!nearestStorage(0, 0)) { return 'Construa um depósito: é lá que os trabalhadores guardam o que colhem.'; }
+    if (G.workerCount() >= G.workerCap()) { return 'Sem moradia livre: cada moradia pronta abriga 2 trabalhadores.'; }
+    if (!G.canAfford(D.WORKER_COST)) { return 'Faltam 8 madeira para equipar o trabalhador.'; }
+    return '';
+  };
+  G.hireWorker = function (task) {
+    var st = G.state, why = G.canHire();
+    if (why) { G.ui.toast(why); return false; }
+    var w = { id: st.nextWorkerId++, name: D.WORKER_NAMES[(st.nextWorkerId - 2) % D.WORKER_NAMES.length], task: task };
+    for (var k in D.WORKER_COST) { if (D.WORKER_COST.hasOwnProperty(k)) { st.inv[k] -= D.WORKER_COST[k]; } }
+    st.workers.push(w); G.npcs.push(makeWorker(w));
+    st.stats.hired = (st.stats.hired || 0) + 1;
+    G.addXp(15); G.ui.toast(w.name + ' agora trabalha na aldeia.'); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  function findNpcByWid(wid) { for (var i = 0; i < G.npcs.length; i++) { if (G.npcs[i].wid === wid) { return G.npcs[i]; } } return null; }
+  function releaseClaim(n) { if (n.job && n.job.ref) { n.job.ref.claim = null; } n.job = null; }
+  G.setWorkerTask = function (wid, task) {
+    var i, st = G.state, n = findNpcByWid(wid);
+    for (i = 0; i < st.workers.length; i++) { if (st.workers[i].id === wid) { st.workers[i].task = task; } }
+    if (n) { n.task = task; releaseClaim(n); n.st = n.carry ? 'back' : 'idle'; n.t = 0.5; }
+    G.ui.refresh(); G.save(false);
+  };
+  G.dismissWorker = function (wid) {
+    var i, st = G.state, n = findNpcByWid(wid);
+    for (i = st.workers.length - 1; i >= 0; i--) { if (st.workers[i].id === wid) { st.workers.splice(i, 1); } }
+    if (n) { releaseClaim(n); G.npcs.splice(G.npcs.indexOf(n), 1); }
+    G.ui.toast('Trabalhador dispensado.'); G.ui.refresh(); G.save(false);
+  };
+  /* procura o proximo servico conforme a tarefa */
+  function findJob(n, sto) {
+    var kinds = { wood: ['tree', 'palm'], stone: ['rock'], berry: ['bush'] }[n.task], i, best = null, bd = 1e12;
+    if (n.task === 'farm') {
+      var ss = G.state.structs;
+      for (i = 0; i < ss.length; i++) {
+        var f = ss[i];
+        if (f.type !== 'farm' || f.claim) { continue; }
+        var ok = f.stage === 2 || (f.stage === 0 && sto.inv && sto.inv.seed > 0);
+        if (!ok) { continue; }
+        var dd = (f.x - n.x) * (f.x - n.x) + (f.z - n.z) * (f.z - n.z);
+        if (dd < bd) { bd = dd; best = f; }
+      }
+      return best ? { kind: 'farm', ref: best, x: best.x, z: best.z, reach: 0.6 } : null;
+    }
+    var list = G.world.resGrid.query(sto.x, sto.z, 30);
+    for (i = 0; i < list.length; i++) {
+      var o = list[i];
+      if (o.dead || o.claim || kinds.indexOf(o.type) < 0) { continue; }
+      var d2 = (o.x - n.x) * (o.x - n.x) + (o.z - n.z) * (o.z - n.z);
+      if (d2 < bd) { bd = d2; best = o; }
+    }
+    return best ? { kind: 'res', ref: best, x: best.x, z: best.z, reach: best.r + 1.1 } : null;
+  }
+  function updateWorker(n, dt) {
+    var st = G.state, sto = nearestStorage(n.x, n.z), d;
+    n.mv = 0;
+    if (n.act > 0 && n.st !== 'work') { n.act = 0; }
+    if (!sto) { n.st = 'idle'; return; }
+    n.hx = sto.x; n.hz = sto.z;
+    if (n.st === 'idle') {
+      n.t -= dt;
+      if (n.t > 0) { return; }
+      if (n.carry) { n.st = 'back'; return; }
+      n.job = findJob(n, sto);
+      if (n.job) { n.job.ref.claim = n.wid; n.st = 'go'; n.t = 25; } else { n.t = 3; }
+    } else if (n.st === 'go') {
+      n.t -= dt;
+      var jr = n.job.ref;
+      if ((jr.dead && n.job.kind === 'res') || n.t <= 0) { releaseClaim(n); n.st = 'idle'; n.t = 1; return; }
+      d = moveEntity(n, n.job.x, n.job.z, 1.9, dt, 0.35);
+      if (d <= n.job.reach + 0.2) { n.st = 'work'; n.t = n.job.kind === 'farm' ? 1.6 : 2.6; n.yaw = Math.atan2(n.job.x - n.x, n.job.z - n.z); }
+    } else if (n.st === 'work') {
+      n.t -= dt; n.act = 1;
+      if (n.t > 0) { return; }
+      n.act = 0;
+      var j = n.job, r = j.ref;
+      if (j.kind === 'res' && !r.dead) {
+        r.dead = true; r.t = 160 + Math.random() * 60; st.res[r.id] = { t: r.t };
+        n.carry = r.type === 'rock' ? { item: 'stone', n: r.yield } : (r.type === 'bush' ? { item: 'berry', n: r.yield, seed: Math.random() < 0.3 } : { item: 'wood', n: r.yield });
+      } else if (j.kind === 'farm') {
+        if (r.stage === 2) { r.stage = 0; r.grow = 0; n.carry = { item: 'manioc', n: 3, seed: true }; }
+        else if (r.stage === 0 && sto.inv && sto.inv.seed > 0) { sto.inv.seed--; r.stage = 1; r.grow = 0; }
+      }
+      releaseClaim(n);
+      n.st = n.carry ? 'back' : 'idle'; n.t = 1;
+    } else if (n.st === 'back') {
+      d = moveEntity(n, sto.x, sto.z, 1.9, dt, 0.35);
+      if (d <= 1.7) {
+        if (n.carry) {
+          if (!sto.inv) { sto.inv = {}; }
+          sto.inv[n.carry.item] = (sto.inv[n.carry.item] || 0) + n.carry.n;
+          if (n.carry.seed) { sto.inv.seed = (sto.inv.seed || 0) + 1; }
+          st.stats.delivered = (st.stats.delivered || 0) + n.carry.n;
+          floater(n.x, 2.2, n.z, '+' + n.carry.n + ' ' + D.ITEMS[n.carry.item].name, '#cfe8ff');
+          n.carry = null; G.ui.refresh();
+        }
+        n.st = 'idle'; n.t = 1.2;
+      }
+    }
+  }
+
   function moveEntity(e, tx, tz, speed, dt, rad) {
     var dx = tx - e.x, dz = tz - e.z, d = Math.sqrt(dx * dx + dz * dz);
     if (d < 0.05) { return d; }
@@ -893,7 +1031,7 @@
     for (i = 0; i < res.length; i++) { if (res[i].shake > 0) { res[i].shake -= dt; } }
 
     /* NPCs e animais */
-    for (i = 0; i < G.npcs.length; i++) { updateNpc(G.npcs[i], dt); }
+    for (i = 0; i < G.npcs.length; i++) { if (G.npcs[i].worker) { updateWorker(G.npcs[i], dt); } else { updateNpc(G.npcs[i], dt); } }
     for (i = 0; i < G.animals.length; i++) {
       var an = G.animals[i];
       if (an.dead) {

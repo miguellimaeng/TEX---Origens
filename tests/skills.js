@@ -7,7 +7,7 @@ function check(n, ok, extra) { res.push(ok); console.log((ok ? 'PASS' : 'FAIL') 
   const page = await (await browser.newContext({ viewport: { width: 1024, height: 576 } })).newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const G = (fn, a) => page.evaluate(fn, a);
-  await page.goto('http://localhost:8765/index.html'); await page.waitForTimeout(600);
+  await page.goto((process.env.BASE || 'http://localhost:8765') + '/index.html'); await page.waitForTimeout(600);
   await page.click('#m-new'); await page.click('[data-act="slot-new"][data-i="1"]'); await page.click('#create-go'); await page.waitForTimeout(500);
 
   let r = await G(() => TEX.Game.state.player.sp);

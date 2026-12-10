@@ -132,6 +132,17 @@
     { id: 'corredor', name: 'Corredor', icon: 'run', desc: 'Corre 4% mais rápido e gasta 20% menos energia por nível.' }
   ];
 
+  /* ---------- trabalhadores da aldeia ---------- */
+  D.WORKER_COST = { wood: 8 };
+  D.WORKER_MAX = 6; // 2 por moradia pronta, ate este limite
+  D.WORKER_TASKS = [
+    { id: 'wood', name: 'Lenha', icon: 'axe', desc: 'Corta árvores e leva a madeira ao depósito.' },
+    { id: 'stone', name: 'Pedra', icon: 'pick', desc: 'Quebra pedras e leva ao depósito.' },
+    { id: 'berry', name: 'Frutas', icon: 'berry', desc: 'Colhe arbustos de frutas (e sementes, às vezes).' },
+    { id: 'farm', name: 'Cultivo', icon: 'manioc', desc: 'Colhe a mandioca madura e replanta com sementes do depósito.' }
+  ];
+  D.WORKER_NAMES = ['Tainá', 'Araci', 'Itaê', 'Moacir', 'Jurema', 'Ubiratã', 'Iara', 'Cauã'];
+
   D.xpNeeded = function (level) { return Math.round(40 + level * level * 22); };
 
   /* ---------- icones vetoriais (canvas -> dataURL) ---------- */

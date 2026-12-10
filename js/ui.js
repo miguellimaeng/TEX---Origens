@@ -290,6 +290,7 @@
     stored: 'Aproxime-se do depósito e use "Guardar tudo".'
   };
   function npcDialog(n) {
+    if (n.worker) { openModal('village'); return; }
     var st = G.state, qp = G.questProgress(), text = '', btns = [], i;
     if (n.id === 'yara') {
       if (!st.flags.metYara) {
@@ -341,7 +342,7 @@
   function closeDialog() { dialogOpen = false; $('dialog').classList.add('hidden'); }
 
   /* ---------- modal ---------- */
-  var TABS = [['inv', 'Inventário'], ['craft', 'Fabricar'], ['build', 'Construir'], ['profile', 'Perfil'], ['skills', 'Habilidades'], ['journal', 'Diário'], ['settings', 'Ajustes'], ['diag', 'Diagnóstico']];
+  var TABS = [['inv', 'Inventário'], ['craft', 'Fabricar'], ['build', 'Construir'], ['profile', 'Perfil'], ['village', 'Aldeia'], ['skills', 'Habilidades'], ['journal', 'Diário'], ['settings', 'Ajustes'], ['diag', 'Diagnóstico']];
   function openModal(tab) {
     modalOpen = true; modalTab = tab || 'inv';
     G.input.ix = 0; G.input.iy = 0; G.input.interact = false; G.input.attack = false;
@@ -368,6 +369,9 @@
       tabs += '<button class="tab' + (TABS[i][0] === modalTab ? ' sel' : '') + '" data-act="tab" data-id="' + TABS[i][0] + '">' + TABS[i][1] + '</button>';
     }
     $('tabs').innerHTML = tabs;
+    /* mantem a aba ativa visivel quando o menu rola na horizontal */
+    var selTab = $('tabs').querySelector('.sel');
+    if (selTab) { $('tabs').scrollLeft = Math.max(0, selTab.offsetLeft - 24); }
     var st = G.state;
     if (modalTab === 'inv' && playing) {
       body = '<div class="inv-grid">';
@@ -404,6 +408,28 @@
         '<div class="note">Experiência: ' + p.xp + ' / ' + D.xpNeeded(p.level) + ' · Vida máxima: ' + p.maxhp + ' · Reputação: ' + p.rep + ' · Prestígio: ' + p.prestige + '</div><div class="sec">Atributos</div>';
       for (var a in D.ATTR_NAMES) { if (D.ATTR_NAMES.hasOwnProperty(a)) { body += '<div class="attr">' + D.ATTR_NAMES[a] + '<span class="v">' + st.attrs[a] + '</span></div>'; } }
       body += '<div class="sec">Estatísticas</div><div class="note">Passos: ' + Math.round(st.stats.steps) + ' · Animais abatidos: ' + st.stats.kills + ' · Tempo de jogo: ' + Math.round(st.playtime / 60) + ' min</div>';
+    } else if (modalTab === 'village' && playing) {
+      var why = G.canHire(), wk = st.workers, tk, stock = {}, sj, sk2;
+      for (sj = 0; sj < st.structs.length; sj++) { if (st.structs[sj].type === 'storage' && st.structs[sj].inv) { for (sk2 in st.structs[sj].inv) { if (st.structs[sj].inv.hasOwnProperty(sk2)) { stock[sk2] = (stock[sk2] || 0) + st.structs[sj].inv[sk2]; } } } }
+      var sh = '';
+      for (sk2 in stock) { if (stock.hasOwnProperty(sk2) && stock[sk2] > 0) { sh += (sh ? ', ' : '') + D.ITEMS[sk2].name + ' ' + stock[sk2]; } }
+      body = '<div class="sec">Trabalhadores: ' + wk.length + ' / ' + G.workerCap() + '</div><div class="note">Cada moradia pronta abriga 2 trabalhadores (máx. ' + D.WORKER_MAX + '). Eles levam o que colhem ao depósito. Equipar um trabalhador custa ' + costHtml(D.WORKER_COST) + '</div>';
+      body += '<div class="note">Estoque no depósito: ' + (sh || 'vazio') + '</div>';
+      if (why) { body += '<div class="note bad">' + why + '</div>'; }
+      body += '<div class="sec">Chamar trabalhador</div>';
+      for (i = 0; i < D.WORKER_TASKS.length; i++) {
+        tk = D.WORKER_TASKS[i];
+        body += '<div class="list-row">' + D.iconImg(tk.icon) + '<div class="tx"><b>' + tk.name + '</b><div>' + tk.desc + '</div></div><button class="btn ' + (why ? 'off' : 'gold') + '" data-act="hire" data-id="' + tk.id + '">Chamar</button></div>';
+      }
+      if (wk.length) { body += '<div class="sec">Sua equipe</div>'; }
+      for (i = 0; i < wk.length; i++) {
+        var wr = wk[i], btns = '';
+        for (var ti = 0; ti < D.WORKER_TASKS.length; ti++) {
+          btns += '<button class="btn' + (wr.task === D.WORKER_TASKS[ti].id ? ' sel' : '') + '" data-act="wtask" data-id="' + wr.id + '" data-t="' + D.WORKER_TASKS[ti].id + '">' + D.WORKER_TASKS[ti].name + '</button>';
+        }
+        body += '<div class="list-row"><div class="tx"><b>' + esc(wr.name) + '</b><div class="seg">' + btns + '</div></div><button class="btn" data-act="wfire" data-id="' + wr.id + '">Dispensar</button></div>';
+      }
+      body += '<div class="note">Dica: converse com um trabalhador para abrir este painel.</div>';
     } else if (modalTab === 'skills' && playing) {
       body = '<div class="sec">Pontos disponíveis: <span class="' + (st.player.sp > 0 ? 'good' : '') + '">' + (st.player.sp || 0) + '</span></div><div class="note">Você ganha 1 ponto a cada nível. Cada habilidade vai até o nível ' + D.SKILL_MAX + '.</div>';
       for (i = 0; i < D.SKILLS.length; i++) {
@@ -488,6 +514,9 @@
       case 'use': G.useItem(id); renderModal(); break;
       case 'craft': G.craft(id); renderModal(); break;
       case 'skill': G.learnSkill(id); renderModal(); break;
+      case 'hire': G.hireWorker(id); renderModal(); break;
+      case 'wtask': G.setWorkerTask(parseInt(id, 10), el.getAttribute('data-t')); renderModal(); break;
+      case 'wfire': G.dismissWorker(parseInt(id, 10)); renderModal(); break;
       case 'build': closeModal(); G.startBuild(id); hudDirty = true; break;
       case 'quality': applyQuality(id); renderModal(); break;
       case 'fps': settings.fps = !settings.fps; saveSettings(); T.setCls($('fps'), 'hidden', !settings.fps); renderModal(); break;

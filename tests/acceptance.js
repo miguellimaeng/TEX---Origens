@@ -10,7 +10,7 @@ function check(n, name, ok, extra) { results.push({ n, name, ok: !!ok, extra: ex
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
-  await page.goto('http://localhost:8765/index.html');
+  await page.goto((process.env.BASE || 'http://localhost:8765') + '/index.html');
   await page.waitForTimeout(800);
   const G = (fn, arg) => page.evaluate(fn, arg);
 

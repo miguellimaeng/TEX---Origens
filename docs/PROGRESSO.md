@@ -1,6 +1,6 @@
 # Checkpoint de avanço — TEX Origins
 
-**Versão:** 0.2.0-proto · **Avanço físico estimado: 31 %** · **Publicada (Vercel):** versão 0.1 + instalação PWA no ar e testada pelo usuário em celular e PC; a 0.2 ainda **não** foi publicada
+**Versão:** 0.3.0-proto · **Avanço físico estimado: 33 %** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 foi publicada e conferida; a 0.3 sobe com este commit.
 
 O cálculo usa os pesos da especificação e conta apenas o que está **implementado e testado**:
 
@@ -10,12 +10,13 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 | 02 Movimentação e câmera | 8 | 7 | Joystick, WASD, câmera orbital (arrastar/pinça/roda), colisões, caminhar/correr, água reduz velocidade | Validar em aparelho real |
 | 03 Cenários, personagens, animações | 8 | 3 | Floresta + rio, árvores/palmeiras/pedras/arbustos, humanoide articulado, 2 animais, dia/noite | Variedade, cachoeiras, arte conceitual (imagens não recebidas), mais modelos |
 | 04 Sobrevivência, coleta, inventário | 8 | 6 | Fome/sede/energia/vida, coleta, beber, caça, carne assada, **pesca (vara) e peixe assado**, sementes, inventário | Fibras, clima |
-| 05 Construção, fabricação, agricultura | 10 | 6 | Moradia por etapas, fogueira, **oficina, área de cultivo (plantar/crescer/colher, cresce ao dormir), depósito, cerca contínua**, 5 receitas (2 exigem oficina) | Delegar trabalhadores, irrigação, mais receitas |
+| 05 Construção, fabricação, agricultura | 10 | 8 | Moradia por etapas, fogueira, **oficina, área de cultivo (plantar/crescer/colher, cresce ao dormir), depósito, cerca contínua**, 5 receitas (2 exigem oficina) | Irrigação, mais receitas, armazenamento com limite |
 | 06 RPG, NPCs, missões | 10 | 5 | Criação de personagem, 8 classes, 10 atributos, nível/XP, 3 NPCs com rotina, **missões 1 e 2 (Capítulo II "A primeira colheita")**, diário, **árvore de habilidades (8 habilidades × 3 níveis, 1 ponto por nível)** | Missões dinâmicas, Capítulos III–VI, trabalhadores delegados |
 | 07–12 | 56 | 0 | — | Mapa do Brasil, exércitos, economia, diplomacia, dinastia, Telegram/multiplayer, publicação final |
-| **Total** | **100** | **31** | | |
+| **Total** | **100** | **33** | | |
 
 ## Testes executados (Chromium 1243, Playwright, versão 0.2)
+- `workers.js`: 16/16 — contratar, limites, trabalho real simulado (4 min), entrega ao depósito, tarefas, persistência, save antigo.
 - `skills.js`: 8/8 — pontos por nível, limite de 3 níveis, efeito real do Lenhador (+75% de dano no nível 3), migração de save antigo.
 - `chapter2.js`: 24/24 em 3 execuções — oficina, cultivo, pesca, assar peixe, depósito, cerca, missão 2, migração de save antigo.
 - `acceptance.js`: 18/18 em 3 execuções seguidas (critérios 1–14 + subetapas) — teclado/mouse reais.
@@ -47,8 +48,16 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 
 - Habilidades: Mochila → Habilidades. Efeitos em coleta, caça, pesca, cultivo, vida e corrida.
 
+## Novidades da 0.3 — trabalhadores
+- Mochila → Aldeia: chame até 2 trabalhadores por moradia pronta (máx. 6), custo 8 madeira, exige depósito.
+- Tarefas: Lenha, Pedra, Frutas, Cultivo. Eles andam até o recurso, trabalham e entregam no depósito; o recurso some e renasce.
+- Lavrador colhe a mandioca madura e replanta com sementes do depósito.
+- Converse com um trabalhador para abrir o painel. Trocar tarefa e dispensar a qualquer momento.
+- Balanceamento não testado com jogadores: em ~4 min de jogo 2 trabalhadores entregaram ~97 itens, o que pode estar generoso demais.
+- Menu de abas agora rola e mantém a aba ativa visível.
+
 ## Próximas atividades
 1. Publicar a 0.2 na Vercel (e GitHub, quando o acesso for reconectado).
 2. Você testar no iPad/iPhone e enviar o "Diagnóstico do dispositivo".
 3. Ajustar desempenho/compatibilidade conforme o resultado real.
-4. Trabalhadores/NPCs delegados, Capítulo III; depois Etapa 07 (mapa do Brasil).
+4. Capítulo III (líder de guerreiros), ajustar balanceamento dos trabalhadores; depois Etapa 07 (mapa do Brasil).
