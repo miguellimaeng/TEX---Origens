@@ -212,8 +212,30 @@
     R.mesh(M.boxUp, s.x + 0.9, 0, s.z - 0.5, 0.08, 2.4, 0.08, s.rot, 0, C.wood);
     R.mesh(M.boxUp, s.x + 0.9, 1.65, s.z - 0.5, 0.06, 0.6, 0.6, s.rot, 0, [[170, 40, 36]]);
   }
+  function drawHall(s) {
+    var c = Math.cos(s.rot), sn = Math.sin(s.rot), i;
+    function at(ox, oz) { return [s.x + ox * c + oz * sn, s.z - ox * sn + oz * c]; }
+    R.mesh(M.boxUp, s.x, 0, s.z, 5.2, 0.14, 4.4, s.rot, 0, C.stoneFloor);
+    for (i = 0; i < 6; i++) {
+      var q = at(i < 3 ? -2.2 : 2.2, (i % 3 - 1) * 1.7);
+      R.mesh(M.boxUp, q[0], 0.1, q[1], 0.2, 2.6, 0.2, s.rot, 0, C.wood);
+    }
+    R.mesh(M.roof, s.x, 2.7, s.z, 5.8, 1.5, 4.8, s.rot, 0, C.thatch);
+    R.mesh(M.boxUp, s.x, 0.14, s.z, 1.6, 0.4, 1.2, s.rot, 0, C.plank);
+    var b = at(0, -1.9); R.mesh(M.boxUp, b[0], 1.0, b[1], 1.6, 1.0, 0.06, s.rot, 0, [[170, 40, 36]]);
+    b = at(0.5, 0.2); R.mesh(M.boxUp, b[0], 0.54, b[1], 0.4, 0.14, 0.3, s.rot, 0, [[230, 214, 160]]);
+  }
+  function drawMonument(s) {
+    var i, cols = [[150, 60, 40], [220, 170, 60], [60, 120, 150], [170, 40, 36], [230, 214, 160]];
+    R.mesh(M.boxUp, s.x, 0, s.z, 1.5, 0.3, 1.5, s.rot, 0, C.rock[1]);
+    for (i = 0; i < 5; i++) { R.mesh(M.boxUp, s.x, 0.3 + i * 0.62, s.z, 0.9 - i * 0.06, 0.6, 0.9 - i * 0.06, s.rot + i * 0.15, 0, [cols[i]]); }
+    R.mesh(M.boxUp, s.x, 3.4, s.z, 1.5, 0.12, 0.14, s.rot, 0, C.plank);
+    R.mesh(M.boxUp, s.x, 3.3, s.z, 0.14, 0.12, 1.5, s.rot, 0, C.plank);
+  }
   function drawStruct(ob, t) {
     switch (ob.type) {
+      case 'hall': drawHall(ob); break;
+      case 'monument': drawMonument(ob); break;
       case 'camp': drawCamp(ob); break;
       case 'house': drawHouse(ob); break;
       case 'storage': drawStorage(ob); break;

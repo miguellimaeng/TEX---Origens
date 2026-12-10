@@ -45,11 +45,13 @@
     { id: 'farm', name: 'Área de cultivo', icon: 'manioc', gate: true, cost: { wood: 4 }, radius: 1.6, desc: 'Terra preparada para plantar mandioca. Cresce com o tempo, inclusive enquanto você dorme.' },
     { id: 'storage', name: 'Depósito', icon: 'bag', gate: true, cost: { wood: 10, stone: 2 }, radius: 1.0, desc: 'Guarda recursos e alimentos da comunidade.' },
     { id: 'fence', name: 'Cerca', icon: 'fence', gate: true, cost: { wood: 2 }, radius: 0.45, desc: 'Peça de cerca de 1 m. Você continua posicionando peças até cancelar.' },
-    { id: 'camp', name: 'Campo de treino', icon: 'sword', gate: true, cost: { wood: 16, stone: 10 }, radius: 2.2, desc: 'Paliçada com alvo e bandeira. Abriga 3 guerreiros; é daqui que você comanda a defesa da aldeia.' }
+    { id: 'camp', name: 'Campo de treino', icon: 'sword', gate: true, cost: { wood: 16, stone: 10 }, radius: 2.2, desc: 'Paliçada com alvo e bandeira. Abriga 3 guerreiros; é daqui que você comanda a defesa da aldeia.' },
+    { id: 'hall', name: 'Casa do Conselho', icon: 'scroll', gate: true, cost: { wood: 30, stone: 20, shell: 5 }, radius: 2.8, desc: 'Grande maloca onde os anciãos pesquisam tecnologias para a aldeia.' },
+    { id: 'monument', name: 'Monumento da aldeia', icon: 'star', gate: true, needTech: 3, cost: { wood: 40, stone: 40, shell: 15 }, radius: 1.6, desc: 'Totem que celebra a ascensão do seu povo. Exige 3 tecnologias pesquisadas.' }
   ];
   /* raio de folga de cada tipo ja construido e raio de colisao com o jogador */
-  D.CLEAR = { house: 2.4, fire: 0.9, workshop: 1.4, farm: 1.6, storage: 1.0, fence: 0.45, camp: 2.2 };
-  D.COLL = { house: 2.0, fire: 0.55, workshop: 1.0, farm: 0, storage: 0.8, fence: 0.5, camp: 0.7 };
+  D.CLEAR = { house: 2.4, fire: 0.9, workshop: 1.4, farm: 1.6, storage: 1.0, fence: 0.45, camp: 2.2, hall: 2.8, monument: 1.6 };
+  D.COLL = { house: 2.0, fire: 0.55, workshop: 1.0, farm: 0, storage: 0.8, fence: 0.5, camp: 0.7, hall: 2.4, monument: 0.8 };
   D.GROW_MIN = 720; // minutos de jogo para a mandioca amadurecer (3 min reais)
 
   /* ---------- povos (fictício / jogabilidade) ---------- */
@@ -81,7 +83,7 @@
     { n: 'II', name: 'O nascimento da comunidade', ready: true },
     { n: 'III', name: 'O líder de guerreiros', ready: true },
     { n: 'IV', name: 'A formação de uma nação', ready: true },
-    { n: 'V', name: 'A ascensão das civilizações', ready: false },
+    { n: 'V', name: 'A ascensão das civilizações', ready: true },
     { n: 'VI', name: 'A chegada dos estrangeiros', ready: false }
   ];
 
@@ -142,8 +144,30 @@
         { t: 'Selar uma aliança', key: 'alliance', target: 1 }
       ],
       reward: { xp: 400, items: { shell: 10, seed: 4, wood: 15 }, text: 'Seus aliados enviam tributo todo dia (colares de conchas). Os próximos capítulos (a ascensão das civilizações e os estrangeiros) chegarão nas próximas versões.' }
+    },
+    {
+      id: 'q_ascensao', chapter: 'Capítulo V — A ascensão das civilizações', title: 'A era do conhecimento', cat: 'Principal',
+      giver: 'Anciã Yara', place: 'Clareira do Rio',
+      desc: 'Seu povo cresceu e tem amigos. Agora é hora de guardar o saber: erga a Casa do Conselho, pesquise tecnologias, reúna uma população e deixe um monumento para as gerações futuras.',
+      objectives: [
+        { t: 'Construir a Casa do Conselho', key: 'hall', target: 1 },
+        { t: 'Pesquisar 3 tecnologias', key: 'techs', target: 3 },
+        { t: 'Reunir 8 habitantes (trabalhadores e guerreiros)', key: 'pop', target: 8 },
+        { t: 'Erguer o Monumento da aldeia', key: 'monument', target: 1 }
+      ],
+      reward: { xp: 520, items: { shell: 12, wood: 20, stone: 20 }, text: 'Seu povo entra na Era das Civilizações. A chegada dos estrangeiros e o grande mapa virão nas próximas versões.' }
     }
   ];
+
+  /* ---------- tecnologias (pesquisadas na Casa do Conselho) e eras ---------- */
+  D.TECHS = [
+    { id: 'agri', name: 'Roça aprimorada', cost: { shell: 4, wood: 10 }, desc: 'Cultivo 30% mais rápido e +1 mandioca por colheita.' },
+    { id: 'armas', name: 'Armas de osso', cost: { shell: 5, stone: 10 }, desc: '+3 de dano para você e +4 para os guerreiros.' },
+    { id: 'ervas', name: 'Ervas medicinais', cost: { shell: 5, berry: 10 }, desc: 'Regeneração de vida 60% maior e +10 de vida máxima.' },
+    { id: 'comercio', name: 'Rotas de troca', cost: { shell: 6, manioc: 5 }, desc: '+20% nas vendas e +1 colar de tributo por aliado por dia.' },
+    { id: 'lideranca', name: 'Conselho de anciãos', cost: { shell: 8, wood: 20 }, desc: '+2 vagas de trabalhadores e +2 de guerreiros.' }
+  ];
+  D.ERAS = ['Era da Sobrevivência', 'Era da Comunidade', 'Era dos Guerreiros', 'Era das Alianças', 'Era do Conhecimento', 'Era das Civilizações'];
 
   /* ---------- povos vizinhos, presentes e comercio ---------- */
   D.TRIBES = [

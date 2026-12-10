@@ -248,7 +248,7 @@
     c.drawImage(miniBase, w / 2 + (-Wd.HS - p.x) * k, h / 2 + (-Wd.HS - p.z) * k, Wd.HS * 2 * k, Wd.HS * 2 * k);
     var ss = G.state.structs;
     for (i = 0; i < ss.length; i++) {
-      c.fillStyle = ss[i].type === 'house' ? '#e8c25a' : (ss[i].type === 'fire' ? '#ff8a30' : (ss[i].type === 'farm' ? '#8fd45a' : (ss[i].type === 'fence' ? '#8a6a44' : (ss[i].type === 'camp' ? '#d94a4a' : '#e0e0e0'))));
+      c.fillStyle = ss[i].type === 'house' ? '#e8c25a' : (ss[i].type === 'fire' ? '#ff8a30' : (ss[i].type === 'farm' ? '#8fd45a' : (ss[i].type === 'fence' ? '#8a6a44' : (ss[i].type === 'camp' ? '#d94a4a' : (ss[i].type === 'hall' || ss[i].type === 'monument' ? '#b48cff' : '#e0e0e0')))));
       c.fillRect(w / 2 + (ss[i].x - p.x) * k - 3, h / 2 + (ss[i].z - p.z) * k - 3, 6, 6);
     }
     for (i = 0; i < G.raiders.length; i++) {
@@ -292,6 +292,10 @@
     harvest: 'A mandioca leva cerca de 3 minutos para crescer; dormir na moradia acelera. Depois, use "Colher".',
     fish: 'Com a vara, pare à beira do rio. Se estiver com sede você bebe; com a sede saciada, aparece "Pescar".',
     storage: 'Em "Construir", escolha o Depósito.',
+    hall: 'Em "Construir", escolha a Casa do Conselho (30 madeira, 20 pedra, 5 colares).',
+    techs: 'Mochila → Aldeia → Conselho: pesquise tecnologias com colares de conchas e materiais.',
+    pop: 'Chame trabalhadores e recrute guerreiros (Mochila → Aldeia). Precisa de moradias e campo de treino; a tecnologia Conselho de anciãos dá mais vagas.',
+    monument: 'Depois de 3 tecnologias, escolha Monumento da aldeia em Construir (40 madeira, 40 pedra, 15 colares).',
     camp: 'Em "Construir", escolha o Campo de treino (16 madeira, 10 pedra).',
     warriors: 'Mochila → Aldeia → Recrutar guerreiro (6 madeira e 4 pedra cada). Cada campo abriga 3.',
     raid: 'Fique perto dos guerreiros e ataque os invasores. Eles seguem você e lutam ao seu lado.',
@@ -314,6 +318,11 @@
       } else if (st.quest.id === 'q_guerreiros' && st.quest.done) {
         text = 'Você defendeu a aldeia e conduziu nossos guerreiros, ' + st.name + '. Mas guerreiros não bastam: uma nação se faz com amigos. Há povos ao longo do rio. Quer procurá-los e firmar alianças?';
         btns.push({ t: 'Iniciar Capítulo IV', fn: function () { G.startQuest4(); } });
+      } else if (st.quest.id === 'q_nacao' && st.quest.done) {
+        text = 'Povos do rio caminham ao seu lado, ' + st.name + '. Agora é hora de guardar o saber: uma Casa do Conselho, novas técnicas e um monumento que diga ao mundo quem somos. Aceita guiar essa ascensão?';
+        btns.push({ t: 'Iniciar Capítulo V', fn: function () { G.startQuest5(); } });
+      } else if (st.quest.id === 'q_ascensao' && st.quest.done) {
+        text = 'Nosso povo agora é uma civilização, ' + st.name + '. Mas ouço murmúrios: velas estranhas no horizonte. Os tempos que vêm serão duros.';
       } else if (st.quest.done) {
         text = 'Você uniu povos do rio em torno da nossa aldeia, ' + st.name + '. Isso é o começo de uma nação. Os tempos ainda trarão grandes mudanças.';
       } else {
@@ -508,6 +517,14 @@
         var dist = Math.round(Math.sqrt(tdx * tdx + tdz * tdz)), dir = compass(tdx, tdz);
         body += '<div class="list-row"><div class="tx"><b>' + td.tribe + '</b> — ' + td.name + '<div>' + (tr.met ? 'Confiança ' + tr.rel + '/100' + (tr.ally ? ' · <span class="good">Aliados</span>' : '') : 'Ainda não visitado') + ' · a ' + dist + ' m a ' + dir + '</div></div></div>';
       }
+      body += '<div class="sec">Conselho — ' + G.era() + '</div>';
+      if (!G.hasHall()) { body += '<div class="note">Construa a Casa do Conselho (Construir) para pesquisar tecnologias. Pesquisadas: ' + G.techCount() + ' / ' + D.TECHS.length + '</div>'; }
+      else { body += '<div class="note">Tecnologias pesquisadas: ' + G.techCount() + ' / ' + D.TECHS.length + '. Você tem ' + st.inv.shell + ' colares de conchas.</div>'; }
+      for (i = 0; i < D.TECHS.length; i++) {
+        var te = D.TECHS[i], tdone = G.hasTech(te.id), twhy = G.researchWhy(te.id);
+        body += '<div class="list-row"><div class="tx"><b>' + te.name + (tdone ? ' <span class="good">✓</span>' : '') + '</b><div>' + te.desc + '</div>' + (tdone ? '' : '<div class="note">' + costHtml(te.cost) + '</div>') + '</div>' +
+          (tdone ? '' : '<button class="btn ' + (twhy ? 'off' : 'gold') + '" data-act="research" data-id="' + te.id + '">Pesquisar</button>') + '</div>';
+      }
       var wwhy = G.canRecruit(), wv = st.warriors;
       body += '<div class="sec">Guerreiros: ' + wv.length + ' / ' + G.warriorCap() + '</div><div class="note">Cada campo de treino abriga 3 guerreiros (máx. ' + D.WARRIOR_MAX + '). Eles seguem você e atacam invasores e onças. Armar um guerreiro custa ' + costHtml(D.WARRIOR_COST) + '</div>';
       if (wwhy) { body += '<div class="note bad">' + wwhy + '</div>'; }
@@ -609,6 +626,7 @@
       case 'wtask': G.setWorkerTask(parseInt(id, 10), el.getAttribute('data-t')); renderModal(); break;
       case 'wfire': G.dismissWorker(parseInt(id, 10)); renderModal(); break;
       case 'recruit': G.recruitWarrior(); renderModal(); break;
+      case 'research': G.research(id); renderModal(); break;
       case 'wardismiss': G.dismissWarrior(parseInt(id, 10)); renderModal(); break;
       case 'build': closeModal(); G.startBuild(id); hudDirty = true; break;
       case 'quality': applyQuality(id); renderModal(); break;

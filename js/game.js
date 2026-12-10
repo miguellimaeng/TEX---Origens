@@ -49,9 +49,9 @@
       player: { x: Wd.START.x, z: Wd.START.z, yaw: 0.8, hp: maxhp, maxhp: maxhp, food: 80, water: 80, energy: 100, xp: 0, level: 1, rep: 0, prestige: 0, sp: 0 }, skills: {},
       attrs: attrs, inv: defaultInv(),
       time: 7 * 60, day: 1,
-      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0 },
+      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0 },
       quest: { id: 'q_abrigo', done: false },
-      res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }, tribes: {}
+      res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }, tribes: {}, techs: {}
     };
   }
 
@@ -97,7 +97,7 @@
     var di = defaultInv(), k;
     if (!s.inv) { s.inv = {}; }
     for (k in di) { if (di.hasOwnProperty(k) && typeof s.inv[k] !== 'number') { s.inv[k] = 0; } }
-    var ds = { workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0 };
+    var ds = { workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0 };
     if (!s.stats) { s.stats = {}; }
     for (k in ds) { if (ds.hasOwnProperty(k) && typeof s.stats[k] !== 'number') { s.stats[k] = 0; } }
     if (!s.skills) { s.skills = {}; }
@@ -107,6 +107,7 @@
     if (!s.nextWarriorId) { s.nextWarriorId = s.warriors.length + 1; }
     if (!s.raid) { s.raid = { state: 'idle', t: 0, left: 0 }; }
     if (!s.tribes) { s.tribes = {}; }
+    if (!s.techs) { s.techs = {}; }
     if (typeof s.player.sp !== 'number') {
       var spent = 0, sk;
       for (sk in s.skills) { if (s.skills.hasOwnProperty(sk)) { spent += s.skills[sk]; } }
@@ -324,6 +325,8 @@
     st.stats.houses = hn;
     for (tk in st.tribes) { if (st.tribes.hasOwnProperty(tk) && st.tribes[tk].ally) { anyAlly = 1; } }
     st.stats.alliance = anyAlly;
+    st.stats.techs = G.techCount();
+    st.stats.pop = st.workers.length + st.warriors.length;
     if (!st.stats.river && Wd.riverDist(st.player.x, st.player.z) < 5) {
       st.stats.river = 1; G.ui.toast('Você chegou ao rio. A água é vida.'); G.addXp(10); G.ui.refresh();
     }
@@ -472,7 +475,7 @@
           if (!repeat) { G.ui.storage(tg.ref); }
         } else if (tg.ref.type === 'workshop') {
           if (!repeat) { G.ui.workshop(); }
-        } else if (tg.ref.type === 'camp') {
+        } else if (tg.ref.type === 'camp' || tg.ref.type === 'hall') {
           if (!repeat) { G.ui.village(); }
         }
         break;
@@ -482,7 +485,7 @@
   function weaponDamage() {
     var st = G.state, base = 4;
     if (hasTool('spear')) { base = 11; } else if (hasTool('axe')) { base = 7; }
-    return base + st.attrs.forca * 0.7 + 2 * sk('cacador');
+    return base + st.attrs.forca * 0.7 + 2 * sk('cacador') + (G.hasTech('armas') ? 3 : 0);
   }
   G.attack = function () {
     if (!G.running || G.act || G.build || G.fade) { return; }
@@ -572,7 +575,7 @@
     } else if (a.type === 'harvest') {
       var fh = a.target;
       if (fh.stage === 2) {
-        var ym = 3 + (hasTool('hoe') ? 2 : 0) + (st.cls === 'agricultor' ? 1 : 0) + sk('lavrador');
+        var ym = 3 + (hasTool('hoe') ? 2 : 0) + (st.cls === 'agricultor' ? 1 : 0) + sk('lavrador') + (G.hasTech('agri') ? 1 : 0);
         addItem('manioc', ym); addItem('seed', 1, true); st.stats.harvest = 1; G.addXp(20);
         fh.stage = 0; fh.grow = 0;
         G.ui.toast('Colheita: +' + ym + ' mandioca e 1 semente.'); checkQuest(); G.save(false);
@@ -640,7 +643,7 @@
     var ss = G.state.structs, i;
     for (i = 0; i < ss.length; i++) {
       if (ss[i].type === 'farm' && ss[i].stage === 1) {
-        ss[i].grow += mins * (1 + 0.15 * sk('lavrador')) / D.GROW_MIN;
+        ss[i].grow += mins * (1 + 0.15 * sk('lavrador') + (G.hasTech('agri') ? 0.3 : 0)) / D.GROW_MIN;
         if (ss[i].grow >= 1) { ss[i].grow = 1; ss[i].stage = 2; }
       }
     }
@@ -662,6 +665,7 @@
     var def = null, i;
     for (i = 0; i < D.BUILDS.length; i++) { if (D.BUILDS[i].id === id) { def = D.BUILDS[i]; } }
     if (!def || !G.buildUnlocked(def)) { G.ui.toast('Conclua o Capítulo I para liberar esta construção.'); return false; }
+    if (def.needTech && G.techCount() < def.needTech) { G.ui.toast('Pesquise ' + def.needTech + ' tecnologias na Casa do Conselho para liberar esta construção.'); return false; }
     if (!G.canAfford(def.cost)) { G.ui.toast('Faltam materiais para construir.'); return false; }
     G.build = { id: id, def: def, rot: G.state.player.yaw, x: 0, z: 0, valid: false, why: '' };
     G.act = null;
@@ -714,6 +718,8 @@
     else if (b.id === 'workshop') { st.stats.workshop = 1; G.ui.toast('Oficina pronta. Fique perto dela e abra "Fabricar".'); }
     else if (b.id === 'farm') { st.stats.farmbuilt = 1; G.ui.toast('Área de cultivo pronta. Use "Plantar" (precisa de sementes).'); }
     else if (b.id === 'storage') { st.stats.storage = 1; G.ui.toast('Depósito pronto. Aproxime-se para guardar recursos.'); }
+    else if (b.id === 'hall') { st.stats.hall = 1; G.ui.toast('Casa do Conselho erguida. Abra Mochila → Aldeia para pesquisar tecnologias.'); }
+    else if (b.id === 'monument') { st.stats.monument = 1; G.ui.toast('O monumento da aldeia foi erguido!'); }
     else if (b.id === 'camp') { st.stats.camp = 1; G.ui.toast('Campo de treino erguido. Abra Mochila → Aldeia para recrutar guerreiros.'); }
     else if (b.id === 'fence') { keep = G.canAfford(b.def.cost); }
     G.addXp(b.id === 'fence' ? 2 : 10);
@@ -759,6 +765,7 @@
       } else if (s.type === 'storage') { lb = 'Abrir depósito'; icn = 'bag'; }
       else if (s.type === 'workshop') { lb = 'Usar oficina'; icn = 'hammer'; }
       else if (s.type === 'camp') { lb = 'Comandar guerreiros'; icn = 'sword'; }
+      else if (s.type === 'hall') { lb = 'Consultar conselho'; icn = 'scroll'; }
       if (lb && sd - 2.0 < bestScore) { best = { kind: 'struct', ref: s, label: lb, icon: icn }; bestScore = sd - 2.0; }
     }
     for (i = 0; i < G.npcs.length; i++) {
@@ -790,7 +797,8 @@
   G.workerCap = function () {
     var n = 0, i, ss = G.state.structs;
     for (i = 0; i < ss.length; i++) { if (ss[i].type === 'house' && ss[i].prog >= 1) { n++; } }
-    return Math.min(D.WORKER_MAX, n * 2);
+    var lead = G.hasTech('lideranca') ? 2 : 0;
+    return Math.min(D.WORKER_MAX + lead, n * 2 + lead);
   };
   G.workerCount = function () { return G.state.workers.length; };
   G.canHire = function () {
@@ -876,7 +884,7 @@
         r.dead = true; r.t = 160 + Math.random() * 60; st.res[r.id] = { t: r.t };
         n.carry = r.type === 'rock' ? { item: 'stone', n: r.yield } : (r.type === 'bush' ? { item: 'berry', n: r.yield, seed: Math.random() < 0.3 } : { item: 'wood', n: r.yield });
       } else if (j.kind === 'farm') {
-        if (r.stage === 2) { r.stage = 0; r.grow = 0; n.carry = { item: 'manioc', n: 3, seed: true }; }
+        if (r.stage === 2) { r.stage = 0; r.grow = 0; n.carry = { item: 'manioc', n: 3 + (G.hasTech('agri') ? 1 : 0), seed: true }; }
         else if (r.stage === 0 && sto.inv && sto.inv.seed > 0) { sto.inv.seed--; r.stage = 1; r.grow = 0; }
       }
       releaseClaim(n);
@@ -1022,7 +1030,7 @@
     checkQuest(); G.ui.refresh(); G.save(false);
     return true;
   };
-  function sellValue(id, o) { return G.tribe(id).ally ? Math.round(o.shells * 1.25) : o.shells; }
+  function sellValue(id, o) { return Math.round(o.shells * (1 + (G.tribe(id).ally ? 0.25 : 0) + (G.hasTech('comercio') ? 0.2 : 0))); }
   G.sellValue = sellValue;
   G.sell = function (id, idx) {
     var st = G.state, o = D.SELL[idx];
@@ -1064,10 +1072,49 @@
   function newDay() {
     var n = G.allyCount();
     if (n > 0 && G.state.inv) {
-      G.state.inv.shell += n * D.ALLY_TRIBUTE;
-      G.ui.toast('Tributo dos aliados: +' + (n * D.ALLY_TRIBUTE) + ' colares de conchas.');
+      var tv = n * (D.ALLY_TRIBUTE + (G.hasTech('comercio') ? 1 : 0));
+      G.state.inv.shell += tv;
+      G.ui.toast('Tributo dos aliados: +' + tv + ' colares de conchas.');
     }
   }
+  /* ------------------------------------------------------------------ tecnologias e eras (Capitulo V) */
+  G.hasTech = function (id) { return !!(G.state && G.state.techs && G.state.techs[id]); };
+  G.techCount = function () { var n = 0, k; if (!G.state || !G.state.techs) { return 0; } for (k in G.state.techs) { if (G.state.techs.hasOwnProperty(k) && G.state.techs[k]) { n++; } } return n; };
+  G.techDef = function (id) { for (var i = 0; i < D.TECHS.length; i++) { if (D.TECHS[i].id === id) { return D.TECHS[i]; } } return null; };
+  G.hasHall = function () { var ss = G.state.structs, i; for (i = 0; i < ss.length; i++) { if (ss[i].type === 'hall') { return true; } } return false; };
+  G.researchWhy = function (id) {
+    var t = G.techDef(id);
+    if (!t) { return 'Tecnologia desconhecida.'; }
+    if (G.hasTech(id)) { return 'Já pesquisada.'; }
+    if (!G.hasHall()) { return 'Construa a Casa do Conselho para pesquisar.'; }
+    if (!G.canAfford(t.cost)) { return 'Faltam materiais para pesquisar.'; }
+    return '';
+  };
+  G.research = function (id) {
+    var st = G.state, why = G.researchWhy(id), t = G.techDef(id), k;
+    if (why) { G.ui.toast(why); return false; }
+    for (k in t.cost) { if (t.cost.hasOwnProperty(k)) { st.inv[k] -= t.cost[k]; } }
+    st.techs[id] = true;
+    if (id === 'ervas') { st.player.maxhp += 10; st.player.hp += 10; }
+    st.player.prestige += 2; G.addXp(40);
+    G.ui.toast('Tecnologia pesquisada: ' + t.name + '.');
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  /* capitulos concluidos -> era atual */
+  G.era = function () {
+    var q = G.state.quest, i, idx = 0;
+    for (i = 0; i < D.QUESTS.length; i++) { if (D.QUESTS[i].id === q.id) { idx = i; } }
+    return D.ERAS[Math.min(D.ERAS.length - 1, idx + (q.done ? 1 : 0))];
+  };
+  G.startQuest5 = function () {
+    var st = G.state;
+    if (st.quest.id === 'q_ascensao') { return false; }
+    st.quest = { id: 'q_ascensao', done: false };
+    G.ui.toast('Missão iniciada: A era do conhecimento. Construa a Casa do Conselho.');
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
   G.startQuest4 = function () {
     var st = G.state;
     if (st.quest.id === 'q_nacao') { return false; }
@@ -1107,7 +1154,8 @@
   G.warriorCap = function () {
     var ss = G.state.structs, i, n = 0;
     for (i = 0; i < ss.length; i++) { if (ss[i].type === 'camp') { n++; } }
-    return Math.min(D.WARRIOR_MAX, n * 3);
+    var lead = G.hasTech('lideranca') ? 2 : 0;
+    return Math.min(D.WARRIOR_MAX + lead, n * 3 + lead);
   };
   G.warriorCount = function () { return G.state.warriors.length; };
   G.canRecruit = function () {
@@ -1223,7 +1271,7 @@
         n.yaw = Math.atan2(tgt.x - n.x, tgt.z - n.z);
         if (n.atk <= 0) {
           n.atk = 1.1; n.act = 0.5;
-          var dmg = 8 + (hasTool('spear') ? 2 : 0);
+          var dmg = 8 + (hasTool('spear') ? 2 : 0) + (G.hasTech('armas') ? 4 : 0);
           if (tgt.raider) { hitRaider(tgt, dmg); }
           else { tgt.hp -= dmg; tgt.flash = 0.25; floater(tgt.x, 1.5, tgt.z, '-' + dmg, '#ff9a8a'); if (tgt.hp <= 0) { killAnimal(tgt); } }
         }
@@ -1324,13 +1372,13 @@
     p.water = Math.max(0, p.water - dt * 0.17);
     if (!moving && !G.act) { p.energy = Math.min(100, p.energy + dt * 0.5); } else { p.energy = Math.max(0, p.energy - dt * 0.04); }
     if (p.food <= 0 || p.water <= 0) { p.hp -= dt * 1.2; if (p.hp <= 0) { faint(); } }
-    else if (p.food > 45 && p.water > 45 && p.hp < p.maxhp) { p.hp = Math.min(p.maxhp, p.hp + dt * 0.6); }
+    else if (p.food > 45 && p.water > 45 && p.hp < p.maxhp) { p.hp = Math.min(p.maxhp, p.hp + dt * 0.6 * (G.hasTech('ervas') ? 1.6 : 1)); }
 
     /* plantacoes */
     for (i = 0; i < st.structs.length; i++) {
       var sf = st.structs[i];
       if (sf.type === 'farm' && sf.stage === 1) {
-        sf.grow += dt * 4 * (1 + 0.15 * sk('lavrador')) / D.GROW_MIN;
+        sf.grow += dt * 4 * (1 + 0.15 * sk('lavrador') + (G.hasTech('agri') ? 0.3 : 0)) / D.GROW_MIN;
         if (sf.grow >= 1) { sf.grow = 1; sf.stage = 2; G.ui.toast('A mandioca está pronta para colher!'); G.ui.refresh(); }
       }
     }
