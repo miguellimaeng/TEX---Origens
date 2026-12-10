@@ -50,8 +50,8 @@
     { id: 'monument', name: 'Monumento da aldeia', icon: 'star', gate: true, needTech: 3, cost: { wood: 40, stone: 40, shell: 15 }, radius: 1.6, desc: 'Totem que celebra a ascensão do seu povo. Exige 3 tecnologias pesquisadas.' }
   ];
   /* raio de folga de cada tipo ja construido e raio de colisao com o jogador */
-  D.CLEAR = { house: 2.4, fire: 0.9, workshop: 1.4, farm: 1.6, storage: 1.0, fence: 0.45, camp: 2.2, hall: 2.8, monument: 1.6 };
-  D.COLL = { house: 2.0, fire: 0.55, workshop: 1.0, farm: 0, storage: 0.8, fence: 0.5, camp: 0.7, hall: 2.4, monument: 0.8 };
+  D.CLEAR = { house: 2.4, fire: 0.9, workshop: 1.4, farm: 1.6, storage: 1.0, fence: 0.45, camp: 2.2, hall: 2.8, monument: 1.6, ship: 2.4 };
+  D.COLL = { house: 2.0, fire: 0.55, workshop: 1.0, farm: 0, storage: 0.8, fence: 0.5, camp: 0.7, hall: 2.4, monument: 0.8, ship: 2.2 };
   D.GROW_MIN = 720; // minutos de jogo para a mandioca amadurecer (3 min reais)
 
   /* ---------- povos (fictício / jogabilidade) ---------- */
@@ -84,7 +84,7 @@
     { n: 'III', name: 'O líder de guerreiros', ready: true },
     { n: 'IV', name: 'A formação de uma nação', ready: true },
     { n: 'V', name: 'A ascensão das civilizações', ready: true },
-    { n: 'VI', name: 'A chegada dos estrangeiros', ready: false }
+    { n: 'VI', name: 'A chegada dos estrangeiros', ready: true }
   ];
 
   D.QUESTS = [
@@ -156,8 +156,25 @@
         { t: 'Erguer o Monumento da aldeia', key: 'monument', target: 1 }
       ],
       reward: { xp: 520, items: { shell: 12, wood: 20, stone: 20 }, text: 'Seu povo entra na Era das Civilizações. A chegada dos estrangeiros e o grande mapa virão nas próximas versões.' }
+    },
+    {
+      id: 'q_estrangeiros', chapter: 'Capítulo VI — A chegada dos estrangeiros', title: 'Velas no horizonte', cat: 'Principal',
+      giver: 'Anciã Yara', place: 'Praia dos estrangeiros',
+      desc: 'Um navio encalhou na costa, ao norte. Homens de barba e armaduras de ferro montaram acampamento. Fale com o capitão e decida o destino do seu povo: acolher e negociar, ou expulsar os invasores.',
+      objectives: [
+        { t: 'Encontrar o acampamento dos estrangeiros', key: 'met', target: 1 },
+        { t: 'Escolher entre a paz e a guerra', key: 'choice', target: 1 },
+        { t: 'Cumprir o caminho escolhido (presentes ou vitória)', key: 'resolved', target: 1 }
+      ],
+      reward: { xp: 650, items: { shell: 15, wood: 20, stone: 20 }, text: 'A história do seu povo mudou para sempre. O grande mapa do Brasil, os exércitos e a guerra estratégica virão nas próximas versões.' }
     }
   ];
+
+  /* ---------- estrangeiros ---------- */
+  D.STRANGERS = { x: 6, z: -58, name: 'Capitão Duarte', tribe: 'Estrangeiros do mar' };
+  D.PEACE_COST = { shell: 10, manioc: 5 };   // presentes para firmar a paz
+  D.PEACE_TRIBUTE = 3;                        // colares por dia depois da paz
+  D.WAR = { n: 6, hp: 62, dmg: 7, speed: 2.9, loot: 20 };
 
   /* ---------- tecnologias (pesquisadas na Casa do Conselho) e eras ---------- */
   D.TECHS = [

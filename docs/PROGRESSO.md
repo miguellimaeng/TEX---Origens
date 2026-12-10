@@ -1,6 +1,6 @@
 # Checkpoint de avanço — TEX Origins
 
-**Versão:** 0.6.0-proto · **Avanço físico estimado: 42 %** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.5 foi enviada ao GitHub; a 0.6 sobe com este commit.
+**Versão:** 0.7.0-proto · **Avanço físico estimado: 45 %** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.6 foi enviada ao GitHub; a 0.7 sobe com este commit.
 
 O cálculo usa os pesos da especificação e conta apenas o que está **implementado e testado**:
 
@@ -11,14 +11,15 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 | 03 Cenários, personagens, animações | 8 | 3 | Floresta + rio, árvores/palmeiras/pedras/arbustos, humanoide articulado, 2 animais, dia/noite | Variedade, cachoeiras, arte conceitual (imagens não recebidas), mais modelos |
 | 04 Sobrevivência, coleta, inventário | 8 | 6 | Fome/sede/energia/vida, coleta, beber, caça, carne assada, **pesca (vara) e peixe assado**, sementes, inventário | Fibras, clima |
 | 05 Construção, fabricação, agricultura | 10 | 8 | Moradia por etapas, fogueira, **oficina, área de cultivo (plantar/crescer/colher, cresce ao dormir), depósito, cerca contínua**, 5 receitas (2 exigem oficina) | Irrigação, mais receitas, armazenamento com limite |
-| 06 RPG, NPCs, missões | 10 | 9 | Criação de personagem, 8 classes, 10 atributos, nível/XP, 3 NPCs com rotina, **missões 1 e 2 (Capítulo II "A primeira colheita")**, diário, **árvore de habilidades (8 habilidades × 3 níveis, 1 ponto por nível)**, **trabalhadores da aldeia**, **Capítulo III (campo de treino, guerreiros, invasão)**, **Capítulo IV (povos vizinhos, presentes, comércio, aliança)**, **Capítulo V (Casa do Conselho, 5 tecnologias com efeitos reais, monumento, eras)** | Missões dinâmicas, Capítulo VI |
+| 06 RPG, NPCs, missões | 10 | 10 | Criação de personagem, 8 classes, 10 atributos, nível/XP, 3 NPCs com rotina, **missões 1 e 2 (Capítulo II "A primeira colheita")**, diário, **árvore de habilidades (8 habilidades × 3 níveis, 1 ponto por nível)**, **trabalhadores da aldeia**, **Capítulo III (campo de treino, guerreiros, invasão)**, **Capítulo IV (povos vizinhos, presentes, comércio, aliança)**, **Capítulo V (Casa do Conselho, 5 tecnologias com efeitos reais, monumento, eras)**, **Capítulo VI (estrangeiros: paz ou guerra)** | Missões dinâmicas (os 6 capítulos iniciais estão prontos) |
 | 07–12 | 56 | 1 | Economia inicial: moeda (colares de conchas), compra/venda e tributo diário (parte da Etapa 09) | Mapa do Brasil, exércitos, economia, diplomacia, dinastia, Telegram/multiplayer, publicação final |
-| **Total** | **100** | **42** | | |
+| **Total** | **100** | **45** | | |
 
 ## Testes executados (Chromium 1243, Playwright, versão 0.2)
 - `workers.js`: 16/16 — contratar, limites, trabalho real simulado (4 min), entrega ao depósito, tarefas, persistência, save antigo.
 - `skills.js`: 8/8 — pontos por nível, limite de 3 níveis, efeito real do Lenhador (+75% de dano no nível 3), migração de save antigo.
 - `chapter2.js`: 24/24 em 3 execuções — oficina, cultivo, pesca, assar peixe, depósito, cerca, missão 2, migração de save antigo.
+- `chapter6.js`: 16/16 — oferta do VI, acampamento, diálogo, paz (custo, tributo), guerra (6 soldados, guarda, salvar/carregar, vitória e despojos), save antigo.
 - `chapter5.js`: 18/18 — oferta do V, custo da Casa do Conselho, bloqueio do monumento, 5 tecnologias com efeitos medidos (vida, venda, vagas, cultivo), população 8+, monumento conclui, eras, salvar/carregar, save antigo.
 - `chapter4.js`: 21/21 — Yara oferece o IV, aldeias vizinhas (fora d'água), diálogo do cacique, presentes, vender/comprar, aliança (regras de confiança e custo), bônus de aliado, 3 moradias, tributo diário, colisão com moradias, aba Aldeia, salvar/carregar, save antigo.
 - `chapter3.js`: 16/16 — Yara oferece o III, campo, recrutar (custo e limite), aviso e invasão, salvar/carregar durante o ataque, golpe do jogador, guerreiros vencem, missão concluída, dispensar, save antigo.
@@ -84,6 +85,16 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - Missão: Casa do Conselho, 3 tecnologias, 8 habitantes (trabalhadores + guerreiros), monumento.
 - Eras: Sobrevivência → Comunidade → Guerreiros → Alianças → Conhecimento → Civilizações (mostrada na aba Aldeia).
 - Custos e efeitos não foram balanceados com jogadores reais.
+
+## Novidades da 0.7 — Capítulo VI
+- Yara oferece "Iniciar Capítulo VI — Velas no horizonte" depois do V.
+- Um navio encalhado, tendas, fogueira, o Capitão Duarte e 2 soldados aparecem ao norte do mapa (a ~60 m do início).
+- Escolha única entre dois caminhos:
+  - Paz: entregar 10 colares + 5 mandioca; depois, +3 colares por dia de comércio; reputação e prestígio.
+  - Guerra: 6 soldados estrangeiros (mais fortes que os invasores) guardam o acampamento e atacam quando você chega perto; vitória dá 20 colares. Guerreiros e a tecnologia Armas de osso ajudam.
+- A guerra em andamento sobrevive a salvar/carregar.
+- Esta é a última missão da campanha inicial; os capítulos seguintes dependem do mapa do Brasil (Etapa 07).
+- Dificuldade da guerra e valores do comércio não foram balanceados com jogadores reais.
 
 ## Próximas atividades
 1. Publicar a 0.2 na Vercel (e GitHub, quando o acesso for reconectado).

@@ -212,6 +212,19 @@
     R.mesh(M.boxUp, s.x + 0.9, 0, s.z - 0.5, 0.08, 2.4, 0.08, s.rot, 0, C.wood);
     R.mesh(M.boxUp, s.x + 0.9, 1.65, s.z - 0.5, 0.06, 0.6, 0.6, s.rot, 0, [[170, 40, 36]]);
   }
+  function drawShip(s) {
+    var c = Math.cos(s.rot), sn = Math.sin(s.rot), i;
+    function at(ox, oz) { return [s.x + ox * c + oz * sn, s.z - ox * sn + oz * c]; }
+    var hull = [[104, 70, 40], [122, 84, 48]];
+    R.mesh(M.boxUp, s.x, 0.1, s.z, 1.7, 0.9, 5.8, s.rot, 0, hull);
+    var b = at(0, 3.2); R.mesh(M.boxUp, b[0], 0.5, b[1], 1.1, 0.9, 1.4, s.rot, 0, hull);
+    b = at(0, -3.2); R.mesh(M.boxUp, b[0], 0.7, b[1], 1.3, 1.4, 1.2, s.rot, 0, hull);
+    R.mesh(M.boxUp, s.x, 1.0, s.z, 0.16, 4.6, 0.16, s.rot, 0, C.wood);
+    R.mesh(M.boxUp, s.x, 4.6, s.z, 2.6, 0.12, 0.12, s.rot, 0, C.wood);
+    R.mesh(M.boxUp, s.x, 2.2, s.z, 2.4, 2.2, 0.05, s.rot, 0, [[236, 232, 218]]);
+    b = at(0, 0); R.mesh(M.boxUp, b[0], 2.2, b[1], 0.5, 0.5, 0.05, s.rot, 0, [[170, 40, 36]]);
+    for (i = 0; i < 3; i++) { b = at(1.4, -1.2 + i * 1.2); R.mesh(M.boxUp, b[0], 0, b[1], 0.5, 0.5, 0.5, s.rot, 0, C.plank); }
+  }
   function drawHall(s) {
     var c = Math.cos(s.rot), sn = Math.sin(s.rot), i;
     function at(ox, oz) { return [s.x + ox * c + oz * sn, s.z - ox * sn + oz * c]; }
@@ -234,6 +247,7 @@
   }
   function drawStruct(ob, t) {
     switch (ob.type) {
+      case 'ship': drawShip(ob); break;
       case 'hall': drawHall(ob); break;
       case 'monument': drawMonument(ob); break;
       case 'camp': drawCamp(ob); break;

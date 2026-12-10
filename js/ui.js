@@ -296,6 +296,9 @@
     techs: 'Mochila → Aldeia → Conselho: pesquise tecnologias com colares de conchas e materiais.',
     pop: 'Chame trabalhadores e recrute guerreiros (Mochila → Aldeia). Precisa de moradias e campo de treino; a tecnologia Conselho de anciãos dá mais vagas.',
     monument: 'Depois de 3 tecnologias, escolha Monumento da aldeia em Construir (40 madeira, 40 pedra, 15 colares).',
+    met: 'Um navio encalhou ao norte do mapa (norte = para cima no minimapa). Siga até o acampamento e fale com o capitão.',
+    choice: 'Converse com o Capitão Duarte e escolha acolher e negociar, ou expulsá-los.',
+    resolved: 'Paz: entregue 10 colares de conchas e 5 mandioca ao capitão. Guerra: derrote os 6 soldados estrangeiros.',
     camp: 'Em "Construir", escolha o Campo de treino (16 madeira, 10 pedra).',
     warriors: 'Mochila → Aldeia → Recrutar guerreiro (6 madeira e 4 pedra cada). Cada campo abriga 3.',
     raid: 'Fique perto dos guerreiros e ataque os invasores. Eles seguem você e lutam ao seu lado.',
@@ -304,6 +307,7 @@
   function npcDialog(n) {
     if (n.worker || n.warrior) { openModal('village'); return; }
     if (n.chief) { chiefDialog(n); return; }
+    if (n.stranger) { strangerDialog(n); return; }
     var st = G.state, qp = G.questProgress(), text = '', btns = [], i;
     if (n.id === 'yara') {
       if (!st.flags.metYara) {
@@ -322,7 +326,10 @@
         text = 'Povos do rio caminham ao seu lado, ' + st.name + '. Agora é hora de guardar o saber: uma Casa do Conselho, novas técnicas e um monumento que diga ao mundo quem somos. Aceita guiar essa ascensão?';
         btns.push({ t: 'Iniciar Capítulo V', fn: function () { G.startQuest5(); } });
       } else if (st.quest.id === 'q_ascensao' && st.quest.done) {
-        text = 'Nosso povo agora é uma civilização, ' + st.name + '. Mas ouço murmúrios: velas estranhas no horizonte. Os tempos que vêm serão duros.';
+        text = 'Nosso povo agora é uma civilização, ' + st.name + '. Mas os vigias trazem notícias estranhas: um navio gigantesco encalhou na costa, ao norte, e homens de ferro montaram acampamento. Precisamos de alguém que decida o nosso destino.';
+        btns.push({ t: 'Iniciar Capítulo VI', fn: function () { G.startQuest6(); } });
+      } else if (st.quest.id === 'q_estrangeiros' && st.quest.done) {
+        text = 'Você enfrentou o desconhecido, ' + st.name + ', e a nossa história nunca mais será a mesma. O que vem depois será contado em outras terras: o grande mapa, os exércitos e as nações.';
       } else if (st.quest.done) {
         text = 'Você uniu povos do rio em torno da nossa aldeia, ' + st.name + '. Isso é o começo de uma nação. Os tempos ainda trarão grandes mudanças.';
       } else {
@@ -349,6 +356,26 @@
   function questIndex() {
     for (var i = 0; i < D.QUESTS.length; i++) { if (D.QUESTS[i].id === G.state.quest.id) { return i; } }
     return 0;
+  }
+  function strangerDialog(n) {
+    var st = G.state, text, btns = [];
+    if (n.id !== 'duarte') { openDialog(n.name, 'O soldado cruza a lança diante de você e não responde. Sua armadura de ferro reluz ao sol.', [{ t: 'Entendi', fn: function () {} }]); return; }
+    G.meetStrangers();
+    if (!st.flags.path) {
+      text = 'Sou o Capitão Duarte. Nosso navio perdeu o rumo e encalhou nesta costa. Viemos de muito longe, atrás de especiarias e terras. Não buscamos briga, mas também não nos curvamos. O que decide, líder de ' + st.name + '?';
+      btns.push({ t: 'Acolher e negociar', fn: function () { G.chooseStrangers('paz'); strangerDialog(n); } });
+      btns.push({ t: 'Expulsá-los (guerra)', fn: function () { G.chooseStrangers('guerra'); } });
+      btns.push({ t: 'Pensar melhor', fn: function () {} });
+      text += ' (Para a guerra: 3 ou mais guerreiros e a tecnologia Armas de osso ajudam.)';
+    } else if (!st.stats.resolved) {
+      text = 'Aceito a mão estendida. Para firmar a paz entre os nossos povos, traga presentes: 10 colares de conchas e 5 mandioca.';
+      btns.push({ t: 'Entregar presentes', fn: function () { if (G.sealPeace()) { strangerDialog(n); } } });
+      btns.push({ t: 'Voltar depois', fn: function () {} });
+    } else {
+      text = 'Nossos povos agora comerciam em paz, ' + st.name + '. Meu navio ainda leva meses para zarpar, mas as nossas mercadorias já chegam à sua aldeia todos os dias.';
+      btns.push({ t: 'Até breve', fn: function () {} });
+    }
+    openDialog(n.name, text, btns);
   }
   function chiefDialog(n) {
     var st = G.state, t;

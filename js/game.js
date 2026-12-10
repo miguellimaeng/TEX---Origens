@@ -49,9 +49,9 @@
       player: { x: Wd.START.x, z: Wd.START.z, yaw: 0.8, hp: maxhp, maxhp: maxhp, food: 80, water: 80, energy: 100, xp: 0, level: 1, rep: 0, prestige: 0, sp: 0 }, skills: {},
       attrs: attrs, inv: defaultInv(),
       time: 7 * 60, day: 1,
-      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0 },
+      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0, met: 0, choice: 0, resolved: 0 },
       quest: { id: 'q_abrigo', done: false },
-      res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }, tribes: {}, techs: {}
+      res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }, tribes: {}, techs: {}, war: { state: 'idle', left: 0 }
     };
   }
 
@@ -97,7 +97,7 @@
     var di = defaultInv(), k;
     if (!s.inv) { s.inv = {}; }
     for (k in di) { if (di.hasOwnProperty(k) && typeof s.inv[k] !== 'number') { s.inv[k] = 0; } }
-    var ds = { workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0 };
+    var ds = { workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0, met: 0, choice: 0, resolved: 0 };
     if (!s.stats) { s.stats = {}; }
     for (k in ds) { if (ds.hasOwnProperty(k) && typeof s.stats[k] !== 'number') { s.stats[k] = 0; } }
     if (!s.skills) { s.skills = {}; }
@@ -108,6 +108,7 @@
     if (!s.raid) { s.raid = { state: 'idle', t: 0, left: 0 }; }
     if (!s.tribes) { s.tribes = {}; }
     if (!s.techs) { s.techs = {}; }
+    if (!s.war) { s.war = { state: 'idle', left: 0 }; }
     if (typeof s.player.sp !== 'number') {
       var spent = 0, sk;
       for (sk in s.skills) { if (s.skills.hasOwnProperty(sk)) { spent += s.skills[sk]; } }
@@ -165,7 +166,7 @@
       { id: 'jaci', name: 'Jaci', role: 'Pescadora', x: 8, z: 8, hx: 8, hz: 8, pal: { skin: [160, 112, 76], cloth: [52, 120, 150], hair: [26, 18, 14] }, st: 'idle', t: 1, yaw: 4, phase: 0, mv: 0, act: 0 },
       { id: 'kaua', name: 'Kauã', role: 'Caçador', x: -12, z: 7, hx: -12, hz: 7, pal: { skin: [140, 96, 64], cloth: [60, 120, 70], hair: [20, 14, 10] }, st: 'idle', t: 3, yaw: 1, phase: 0, mv: 0, act: 0 }
     ];
-    spawnWorkers(); spawnWarriors(); spawnTribes();
+    spawnWorkers(); spawnWarriors(); spawnTribes(); spawnStrangers();
   }
   function workerPal(i) {
     var sk = D.SKIN_TONES[i % D.SKIN_TONES.length], cl = D.CLOTH_COLORS[(i * 2 + 1) % D.CLOTH_COLORS.length];
@@ -1071,6 +1072,10 @@
   /* a cada novo dia, aliados enviam tributo */
   function newDay() {
     var n = G.allyCount();
+    if (G.state.flags.path === 'paz' && G.state.stats.resolved && G.state.inv) {
+      G.state.inv.shell += D.PEACE_TRIBUTE;
+      G.ui.toast('Comércio com os estrangeiros: +' + D.PEACE_TRIBUTE + ' colares de conchas.');
+    }
     if (n > 0 && G.state.inv) {
       var tv = n * (D.ALLY_TRIBUTE + (G.hasTech('comercio') ? 1 : 0));
       G.state.inv.shell += tv;
@@ -1106,6 +1111,89 @@
     var q = G.state.quest, i, idx = 0;
     for (i = 0; i < D.QUESTS.length; i++) { if (D.QUESTS[i].id === q.id) { idx = i; } }
     return D.ERAS[Math.min(D.ERAS.length - 1, idx + (q.done ? 1 : 0))];
+  };
+  /* ------------------------------------------------------------------ estrangeiros (Capitulo VI) */
+  G.strangerSpot = { x: D.STRANGERS.x, z: D.STRANGERS.z };
+  /* o acampamento aparece quando a missao comeca e continua depois dela */
+  function spawnStrangers() {
+    var st = G.state, i, r, a, x, z, sp = null, h;
+    if (!st || !st.flags.strangersCamp) { return; }
+    for (r = 0; r <= 14 && !sp; r += 2) {
+      for (a = 0; a < 12 && !sp; a++) {
+        x = D.STRANGERS.x + Math.cos(a * 0.5236) * r; z = D.STRANGERS.z + Math.sin(a * 0.5236) * r;
+        if (Math.abs(x) > Wd.HS - 10 || Math.abs(z) > Wd.HS - 10) { continue; }
+        if (Wd.terrainAt(x, z) === TERR.WATER || Wd.riverDist(x, z) < 6) { continue; }
+        sp = { x: x, z: z };
+      }
+    }
+    sp = sp || { x: D.STRANGERS.x, z: D.STRANGERS.z };
+    G.strangerSpot = sp;
+    for (i = 0; i < G.world.res.length; i++) { var o = G.world.res[i]; if ((o.x - sp.x) * (o.x - sp.x) + (o.z - sp.z) * (o.z - sp.z) < 9 * 9 && !st.res[o.id]) { o.dead = true; } }
+    G.tribeStructs.push({ type: 'ship', x: sp.x, z: sp.z - 4.5, rot: 0.3, prog: 1 });
+    for (i = 0; i < 2; i++) { G.tribeStructs.push({ type: 'house', x: sp.x + (i ? 5.5 : -5.5), z: sp.z + 1.5, rot: i ? 0.6 : -0.6, prog: 1 }); }
+    G.tribeStructs.push({ type: 'fire', x: sp.x, z: sp.z + 1, rot: 0, prog: 1, lit: true });
+    if (st.war.state === 'active') { return; } // soldados hostis entram por spawnRaiders
+    if (st.flags.path === 'guerra') { return; }
+    var spal = { skin: D.SKIN_TONES[0], cloth: [150, 154, 164], cloth2: [140, 36, 36], hair: [120, 80, 40] };
+    G.npcs.push({ id: 'duarte', chief: false, stranger: true, name: D.STRANGERS.name, role: 'Capitão do navio', x: sp.x + 1.4, z: sp.z + 2.4, hx: sp.x + 1.4, hz: sp.z + 2.4,
+      pal: { skin: D.SKIN_TONES[0], cloth: [40, 60, 120], cloth2: [200, 170, 60], hair: [60, 40, 24] }, st: 'idle', t: 2, yaw: 3, phase: 0, mv: 0, act: 0 });
+    for (i = 0; i < 2; i++) {
+      G.npcs.push({ id: 'soldado' + i, stranger: true, name: 'Soldado', role: 'Soldado estrangeiro', x: sp.x + (i ? 2.8 : -2.4), z: sp.z + 3, hx: sp.x + (i ? 2.8 : -2.4), hz: sp.z + 3,
+        pal: spal, st: 'idle', t: 2 + i, yaw: 3, phase: 0, mv: 0, act: 0 });
+    }
+  }
+  G.meetStrangers = function () {
+    var st = G.state;
+    if (!st.stats.met) { st.stats.met = 1; G.addXp(40); G.ui.toast('Você encontrou os estrangeiros do mar.'); checkQuest(); G.save(false); }
+  };
+  /* paz: presentes ao capitao; guerra: soldados do acampamento atacam */
+  G.chooseStrangers = function (path) {
+    var st = G.state, i;
+    if (st.flags.path) { return false; }
+    st.flags.path = path; st.stats.choice = 1;
+    if (path === 'guerra') {
+      st.war = { state: 'active', left: D.WAR.n };
+      for (i = G.npcs.length - 1; i >= 0; i--) { if (G.npcs[i].stranger) { G.npcs.splice(i, 1); } }
+      for (i = 0; i < D.WAR.n; i++) { G.raiders.push(makeRaider(D.WAR.n, i, true)); }
+      G.ui.toast('Os estrangeiros pegam em armas! Derrote os ' + D.WAR.n + ' soldados.');
+    } else {
+      G.ui.toast('Você estende a mão ao capitão. Entregue presentes para firmar a paz.');
+    }
+    G.addXp(30); checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  G.peaceWhy = function () {
+    var st = G.state;
+    if (st.flags.path !== 'paz') { return 'Escolha a paz primeiro.'; }
+    if (st.stats.resolved) { return 'A paz já foi selada.'; }
+    if (!G.canAfford(D.PEACE_COST)) { return 'Faltam presentes: 10 colares de conchas e 5 mandioca.'; }
+    return '';
+  };
+  G.sealPeace = function () {
+    var st = G.state, why = G.peaceWhy(), k;
+    if (why) { G.ui.toast(why); return false; }
+    for (k in D.PEACE_COST) { if (D.PEACE_COST.hasOwnProperty(k)) { st.inv[k] -= D.PEACE_COST[k]; } }
+    st.stats.resolved = 1; st.player.rep += 15; st.player.prestige += 10; G.addXp(90);
+    G.ui.toast('Paz selada! Os estrangeiros comerciarão com a aldeia (+' + D.PEACE_TRIBUTE + ' colares por dia).');
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  function endWar() {
+    var st = G.state;
+    st.war.state = 'done'; st.stats.resolved = 1;
+    st.inv.shell += D.WAR.loot; st.player.rep += 5; st.player.prestige += 8; G.addXp(120);
+    G.ui.toast('Os estrangeiros foram expulsos! Despojos: +' + D.WAR.loot + ' colares de conchas.');
+    checkQuest(); G.save(false);
+  }
+  G.startQuest6 = function () {
+    var st = G.state;
+    if (st.quest.id === 'q_estrangeiros') { return false; }
+    st.quest = { id: 'q_estrangeiros', done: false };
+    st.flags.strangersCamp = true;
+    spawnStrangers();
+    G.ui.toast('Missão iniciada: Velas no horizonte. Um navio encalhou ao norte.');
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
   };
   G.startQuest5 = function () {
     var st = G.state;
@@ -1184,7 +1272,12 @@
   };
 
   /* invasores: nao sao salvos individualmente, apenas quantos restam (st.raid.left) */
-  function makeRaider(n, idx) {
+  function makeRaider(n, idx, stranger) {
+    if (stranger) {
+      var sp = G.strangerSpot;
+      return { raider: true, stranger: true, aggro: false, name: 'Soldado estrangeiro', x: sp.x + Math.cos(idx * 1.05) * 3.5, z: sp.z + Math.sin(idx * 1.05) * 3.5, yaw: 0, pal: { skin: D.SKIN_TONES[0], cloth: [150, 154, 164], cloth2: [140, 36, 36], hair: [120, 80, 40] },
+        phase: 0, mv: 0, act: 0, hp: D.WAR.hp, maxhp: D.WAR.hp, dmg: D.WAR.dmg, speed: D.WAR.speed, atk: 0, flash: 0, dead: false, tool: 'spear' };
+    }
     var a = (idx / Math.max(1, n)) * 1.6 - 0.8 + 2.4, r = 38;
     var x = Wd.START.x + Math.cos(a) * r, z = Wd.START.z + Math.sin(a) * r;
     x = clamp(x, -Wd.HS + 6, Wd.HS - 6); z = clamp(z, -Wd.HS + 6, Wd.HS - 6);
@@ -1195,6 +1288,7 @@
     var st = G.state, i;
     G.raiders = [];
     if (st && st.raid && st.raid.state === 'active') { for (i = 0; i < st.raid.left; i++) { G.raiders.push(makeRaider(st.raid.left, i)); } }
+    if (st && st.war && st.war.state === 'active') { for (i = 0; i < st.war.left; i++) { G.raiders.push(makeRaider(st.war.left, i, true)); } }
   }
   function hitRaider(rd, dmg) {
     rd.hp -= dmg; rd.flash = 0.25;
@@ -1202,7 +1296,14 @@
     if (rd.hp <= 0 && !rd.dead) {
       rd.dead = true;
       var st = G.state;
-      st.stats.kills++; st.stats.raiders++; st.raid.left = Math.max(0, st.raid.left - 1);
+      st.stats.kills++; st.stats.raiders++;
+      if (rd.stranger) {
+        st.war.left = Math.max(0, st.war.left - 1);
+        G.addXp(35); G.ui.toast('Soldado estrangeiro derrotado!');
+        if (st.war.left <= 0) { endWar(); }
+        return;
+      }
+      st.raid.left = Math.max(0, st.raid.left - 1);
       G.addXp(25); G.ui.toast('Invasor derrotado!');
       if (st.raid.left <= 0) { endRaid(); }
     }
@@ -1229,14 +1330,15 @@
     if (rd.flash > 0) { rd.flash -= dt; }
     if (rd.atk > 0) { rd.atk -= dt; }
     if (rd.act > 0) { rd.act -= dt; }
-    var t = raiderTarget(rd);
-    if (t.d > 1.5) { moveEntity(rd, t.x, t.z, D.RAID.speed, dt, 0.4); }
+    var t = raiderTarget(rd), dmgR = rd.dmg || D.RAID.dmg;
+    if (rd.stranger && !rd.aggro) { if (t.d > 22) { return; } rd.aggro = true; }
+    if (t.d > 1.5) { moveEntity(rd, t.x, t.z, rd.speed || D.RAID.speed, dt, 0.4); }
     else {
       rd.yaw = Math.atan2(t.x - rd.x, t.z - rd.z);
       if (rd.atk <= 0) {
         rd.atk = 1.3; rd.act = 0.5;
-        if (t.w) { t.w.hp -= D.RAID.dmg + 1; floater(t.w.x, 1.8, t.w.z, '-' + (D.RAID.dmg + 1), '#ff6a6a'); if (t.w.hp <= 0) { t.w.down = 25; t.w.hp = 0; t.w.st = 'idle'; } }
-        else { G.damagePlayer(D.RAID.dmg); }
+        if (t.w) { t.w.hp -= dmgR + 1; floater(t.w.x, 1.8, t.w.z, '-' + (dmgR + 1), '#ff6a6a'); if (t.w.hp <= 0) { t.w.down = 25; t.w.hp = 0; t.w.st = 'idle'; } }
+        else { G.damagePlayer(dmgR); }
       }
     }
   }
