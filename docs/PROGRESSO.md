@@ -1,6 +1,6 @@
 # Checkpoint de avanço — TEX Origins
 
-**Versão:** 0.10.0-proto · **Avanço físico estimado: 63 %** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.7 foi enviada ao GitHub; a 0.8 foi enviada; a 0.9 foi enviada; a 0.10 sobe com este commit.
+**Versão:** 0.11.0-proto · **Avanço físico estimado: 75 % (checkpoint de 75 %)** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.7 foi enviada ao GitHub; a 0.8 foi enviada; a 0.9 foi enviada; a 0.10 foi enviada; a 0.11 sobe com este commit.
 
 O cálculo usa os pesos da especificação e conta apenas o que está **implementado e testado**:
 
@@ -15,13 +15,16 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 | 07 Mapa do Brasil e visão estratégica | 10 | 5 | **Mapa estratégico (Mochila → Mapa)**: 26 estados + DF em mosaico, 5 regiões, povo de referência e bioma, exploração por expedição, relações e tributo diário, território inicial por povo | Fronteiras reais/relevo, conquista, exércitos no mapa, eventos por estado |
 | 08 Exércitos e conquista | 10 | 8 | **Exército (Mochila → Exército)**: lanceiros, arqueiros e guerreiros de clava; campo de treino; limite por território e campos; ataque a territórios vizinhos explorados; batalha por rodadas com relatório, baixas, saque, território conquistado e tributo | Combate visual em 3D, cercos, moral, manutenção do exército |
 | 09 Economia completa | 10 | 5 | Manutenção do exército (1 colar/3 soldados, com deserção), produção diária de bens por território conquistado (por região), painel de finanças | Mercado com preços dinâmicos, rotas comerciais, eventos econômicos |
-| 10–12 | 26 | 1 | Economia inicial: moeda (colares de conchas), compra/venda e tributo diário (parte da Etapa 09) | Exércitos e guerra, economia completa, diplomacia/dinastia, Telegram/multiplayer, publicação final |
+| 10 Diplomacia e dinastia | 5 | 3 | Aba Dinastia: herdeiros (até 3, prestígio diário), 6 eventos diários com escolha | Casamentos, diplomacia entre estados, morte e sucessão |
+| 11 Objetivos e vitória | 7 | 5 | 4 objetivos de Ascensão (8 territórios, 120 prestígio, 2 herdeiros, 5 tecnologias) e tela de vitória | Múltiplos finais, placar |
+| 12 | 8 | 1 | Economia inicial: moeda (colares de conchas), compra/venda e tributo diário (parte da Etapa 09) | Exércitos e guerra, economia completa, diplomacia/dinastia, Telegram/multiplayer, publicação final |
 | **Total** | **100** | **50** | | |
 
 ## Testes executados (Chromium 1243, Playwright, versão 0.2)
 - `workers.js`: 16/16 — contratar, limites, trabalho real simulado (4 min), entrega ao depósito, tarefas, persistência, save antigo.
 - `skills.js`: 8/8 — pontos por nível, limite de 3 níveis, efeito real do Lenhador (+75% de dano no nível 3), migração de save antigo.
 - `chapter2.js`: 24/24 em 3 execuções — oficina, cultivo, pesca, assar peixe, depósito, cerca, missão 2, migração de save antigo.
+- `dynasty.js`: 10/10 — herdeiros, eventos, prestígio diário, vitória, aba, migração.
 - `economy.js`: 7/7 — manutenção, deserção, produção, finanças.
 - `army.js`: 17/17 — treino e limite, poder, ataque (vitória/derrota), baixas, saque, tributo, interface, save e migração.
 - `map.js`: 18/18 — 27 territórios únicos, bloqueio antes do IV, território inicial por povo, exploração e vizinhança, relações e tributo, interface (27 tiles, selecionar, explorar), varredura do Brasil inteiro, salvar/carregar, save antigo.
@@ -129,3 +132,9 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - Todo dia o exército custa 1 colar a cada 3 soldados; sem colares, um soldado deserta.
 - Cada território conquistado produz bens por região (N frutas, NE mandioca, CO carne, SE pedra, S madeira), 2 × riqueza por dia.
 - A aba Exército mostra receita, manutenção e produção diárias. Números iniciais, sem equilíbrio validado.
+
+## Novidades da 0.11 — Dinastia, eventos e vitória (Etapas 10–11)
+
+- Aba **Dinastia**: cerimônia de herdeiro (20 colares + 10 mandioca), até 3; cada um rende +1 prestígio por dia.
+- Com o mapa liberado, cada dia tem 30% de chance de um evento com duas escolhas (mercador, seca, cheia, festa, viajante, veio de pedra).
+- Vitória (Ascensão) ao cumprir os 4 objetivos; o jogo continua depois. Números iniciais, equilíbrio não validado.

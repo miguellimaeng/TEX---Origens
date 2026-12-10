@@ -223,6 +223,22 @@
   /* forca do defensor de um territorio: cresce com a riqueza e com a distancia ao seu territorio inicial */
   /* economia (Etapa 09): manutencao do exercito e producao dos territorios conquistados */
   D.ECON = { upkeepUnits: 3, upkeepShell: 1, good: { N: 'berry', NE: 'manioc', CO: 'meat', SE: 'stone', S: 'wood' }, goodPerVal: 2 };
+  /* dinastia, eventos e vitoria (Etapas 10 e 11) */
+  D.DYN = { heirCost: { shell: 20, manioc: 10 }, maxHeirs: 3, heirPrestige: 1, eventChance: 0.3 };
+  D.GOALS = [
+    { id: 'land', t: 'Dominar 8 territórios (conquistados + aliados)', need: 8 },
+    { id: 'prest', t: 'Alcançar 120 de prestígio', need: 120 },
+    { id: 'heirs', t: 'Ter 2 herdeiros', need: 2 },
+    { id: 'techs', t: 'Dominar as 5 tecnologias', need: 5 }
+  ];
+  D.EVENTS = [
+    { id: 'merc', name: 'Mercador viajante', text: 'Um mercador oferece 6 mandioca por 4 colares de conchas.', a: { t: 'Aceitar', cost: { shell: 4 }, gain: { manioc: 6 } }, b: { t: 'Recusar' } },
+    { id: 'seca', name: 'Seca', text: 'A seca castiga a região. Você pode racionar os estoques (-4 mandioca) para manter o povo unido, ou ignorar e perder reputação.', a: { t: 'Racionar', cost: { manioc: 4 }, rep: 2 }, b: { t: 'Ignorar', rep: -3 } },
+    { id: 'cheia', name: 'Cheia fértil', text: 'O rio deixou a terra fértil. Aproveitar rende comida e madeira.', a: { t: 'Aproveitar', gain: { manioc: 5, wood: 6 } }, b: { t: 'Deixar' } },
+    { id: 'festa', name: 'Festa da colheita', text: 'O povo pede uma festa (-5 colares). Eleva a reputação e o prestígio.', a: { t: 'Fazer a festa', cost: { shell: 5 }, rep: 5, prest: 3 }, b: { t: 'Adiar', rep: -1 } },
+    { id: 'viajante', name: 'Viajante ferido', text: 'Um viajante ferido pede abrigo e comida (-2 carne).', a: { t: 'Ajudar', cost: { meat: 2 }, rep: 3, gain: { shell: 6 } }, b: { t: 'Seguir viagem' } },
+    { id: 'pedra', name: 'Veio de pedra', text: 'Seus batedores encontram um bom veio de pedra.', a: { t: 'Explorar', gain: { stone: 10 } }, b: { t: 'Ignorar' } }
+  ];
   D.enemyOf = function (val, dist) { return { hp: 80 + 60 * val + 40 * dist, atk: 12 + 8 * val + 6 * dist, def: 6 + 4 * val + 3 * dist }; };
 
   /* ---------- tecnologias (pesquisadas na Casa do Conselho) e eras ---------- */

@@ -433,6 +433,31 @@
     if (G.lastBattle) { h += battleHtml(G.lastBattle); }
     return h;
   }
+  /* ---------- dinastia ---------- */
+  function dynastyHtml() {
+    var st = G.state, h = '', i, g, v;
+    h += '<div class="sec">Dinastia de ' + esc(st.name) + '</div><div class="note">Herdeiros: ' + st.dynasty.heirs + ' / ' + D.DYN.maxHeirs + ' · cada herdeiro rende +' + D.DYN.heirPrestige + ' prestígio por dia · eventos vividos: ' + st.dynasty.events + '</div>';
+    h += '<div class="list-row"><div class="tx"><b>Cerimônia de herdeiro</b><div class="note">Custo: ' + costHtml(D.DYN.heirCost) + '</div></div><button class="btn ' + (G.heirWhy() ? 'off' : 'gold') + '" data-act="heir">Ter herdeiro</button></div>';
+    h += '<div class="sec">Objetivos da Ascensão' + (st.dynasty.won ? ' — CONCLUÍDOS' : '') + '</div>';
+    for (i = 0; i < D.GOALS.length; i++) {
+      g = D.GOALS[i]; v = G.goalValue(g.id);
+      h += '<div class="note">' + (v >= g.need ? '✔ ' : '• ') + esc(g.t) + ' (' + Math.min(v, g.need) + '/' + g.need + ')</div>';
+    }
+    if (!st.dynasty.won) { h += '<div class="note">Cumpra todos os objetivos para conduzir seu povo à ascensão.</div>'; }
+    return h;
+  }
+  G.ui.event = function (ev) {
+    var btns = [];
+    ['a', 'b'].forEach(function (k) {
+      var o = ev[k]; if (!o) { return; }
+      var extra = o.cost ? ' (custa ' + Object.keys(o.cost).map(function (c) { return o.cost[c] + ' ' + (D.ITEMS[c] ? D.ITEMS[c].name : c); }).join(', ') + ')' : '';
+      btns.push({ t: o.t + extra, fn: function () { G.resolveEvent(ev.id, k); } });
+    });
+    openDialog(ev.name, ev.text, btns);
+  };
+  G.ui.victory = function () {
+    openDialog('Ascensão!', 'Seu povo, ' + G.state.name + ', domina terras, tecnologias e uma dinastia forte. A civilização ascendeu! Você pode continuar jogando e expandindo o território.', [{ t: 'Continuar', fn: function () {} }]);
+  };
   function strangerDialog(n) {
     var st = G.state, text, btns = [];
     if (n.id !== 'duarte') { openDialog(n.name, 'O soldado cruza a lança diante de você e não responde. Sua armadura de ferro reluz ao sol.', [{ t: 'Entendi', fn: function () {} }]); return; }
@@ -526,7 +551,7 @@
   function closeDialog() { dialogOpen = false; $('dialog').classList.add('hidden'); }
 
   /* ---------- modal ---------- */
-  var TABS = [['inv', 'Inventário'], ['craft', 'Fabricar'], ['build', 'Construir'], ['profile', 'Perfil'], ['village', 'Aldeia'], ['map', 'Mapa'], ['army', 'Exército'], ['skills', 'Habilidades'], ['journal', 'Diário'], ['settings', 'Ajustes'], ['diag', 'Diagnóstico']];
+  var TABS = [['inv', 'Inventário'], ['craft', 'Fabricar'], ['build', 'Construir'], ['profile', 'Perfil'], ['village', 'Aldeia'], ['map', 'Mapa'], ['army', 'Exército'], ['dynasty', 'Dinastia'], ['skills', 'Habilidades'], ['journal', 'Diário'], ['settings', 'Ajustes'], ['diag', 'Diagnóstico']];
   function openModal(tab) {
     modalOpen = true; modalTab = tab || 'inv';
     G.input.ix = 0; G.input.iy = 0; G.input.interact = false; G.input.attack = false;
@@ -637,6 +662,8 @@
       }
     } else if (modalTab === 'map' && playing) {
       body = mapHtml();
+    } else if (modalTab === 'dynasty' && playing) {
+      body = dynastyHtml();
     } else if (modalTab === 'army' && playing) {
       body = armyHtml();
     } else if (modalTab === 'skills' && playing) {
@@ -735,6 +762,7 @@
       case 'recruit': G.recruitWarrior(); renderModal(); break;
       case 'research': G.research(id); renderModal(); break;
       case 'mapsel': mapSel = id; renderModal(); break;
+      case 'heir': G.haveHeir(); renderModal(); break;
       case 'train': G.train(id); renderModal(); break;
       case 'armydismiss': G.dismissUnit(id); renderModal(); break;
       case 'attack': mapSel = id; G.attackState(id); modalTab = 'army'; renderModal(); break;

@@ -57,7 +57,7 @@
       stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0, met: 0, choice: 0, resolved: 0, conquered: 0 },
       quest: { id: 'q_abrigo', done: false },
       res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }, tribes: {}, techs: {}, war: { state: 'idle', left: 0 },
-      map: newMap(civ.id), army: { lanc: 0, arq: 0, clav: 0 }
+      map: newMap(civ.id), army: { lanc: 0, arq: 0, clav: 0 }, dynasty: { heirs: 0, events: 0, won: false }
     };
   }
 
@@ -117,6 +117,7 @@
     if (!s.war) { s.war = { state: 'idle', left: 0 }; }
     if (!s.map) { s.map = newMap(s.civ); }
     if (!s.map.owned) { s.map.owned = {}; }
+    if (!s.dynasty) { s.dynasty = { heirs: 0, events: 0, won: false }; }
     if (!s.army) { s.army = { lanc: 0, arq: 0, clav: 0 }; }
     if (typeof s.stats.conquered !== 'number') { s.stats.conquered = 0; }
     if (typeof s.player.sp !== 'number') {
@@ -1098,10 +1099,63 @@
       }
     }
   }
+  /* ---- dinastia, eventos e vitoria (Etapas 10-11) ---- */
+  G.heirWhy = function () {
+    var st = G.state;
+    if (st.dynasty.heirs >= D.DYN.maxHeirs) { return 'Sua dinastia já tem herdeiros demais.'; }
+    if (!G.canAfford(D.DYN.heirCost)) { return 'Faltam 20 colares e 10 mandioca para a cerimônia.'; }
+    return '';
+  };
+  G.haveHeir = function () {
+    var st = G.state, why = G.heirWhy(), k;
+    if (why) { G.ui.toast(why); return false; }
+    for (k in D.DYN.heirCost) { if (D.DYN.heirCost.hasOwnProperty(k)) { st.inv[k] -= D.DYN.heirCost[k]; } }
+    st.dynasty.heirs++; st.player.rep += 5; st.player.prestige += 5; G.addXp(60);
+    G.ui.toast('Nasceu um herdeiro! A dinastia cresce e rende prestígio diário.');
+    G.checkVictory(); G.ui.refresh(); G.save(false); return true;
+  };
+  G.goalValue = function (id) {
+    var st = G.state;
+    if (id === 'land') { return G.mapCount('allied') + (G.landCount() - 1); }
+    if (id === 'prest') { return Math.floor(st.player.prestige); }
+    if (id === 'heirs') { return st.dynasty.heirs; }
+    if (id === 'techs') { return G.techCount(); }
+    return 0;
+  };
+  G.goalsDone = function () { var n = 0, i; for (i = 0; i < D.GOALS.length; i++) { if (G.goalValue(D.GOALS[i].id) >= D.GOALS[i].need) { n++; } } return n; };
+  G.checkVictory = function () {
+    var st = G.state;
+    if (st.dynasty.won || G.goalsDone() < D.GOALS.length) { return false; }
+    st.dynasty.won = true; G.addXp(500);
+    if (G.ui.victory) { G.ui.victory(); }
+    G.save(false); return true;
+  };
+  G.eventDef = function (id) { for (var i = 0; i < D.EVENTS.length; i++) { if (D.EVENTS[i].id === id) { return D.EVENTS[i]; } } return null; };
+  G.eventWhy = function (id, opt) {
+    var o = G.eventDef(id)[opt];
+    if (o.cost && !G.canAfford(o.cost)) { return 'Faltam materiais para esta escolha.'; }
+    return '';
+  };
+  G.resolveEvent = function (id, opt) {
+    var st = G.state, o = G.eventDef(id)[opt], k;
+    if (G.eventWhy(id, opt)) { G.ui.toast(G.eventWhy(id, opt)); return false; }
+    if (o.cost) { for (k in o.cost) { if (o.cost.hasOwnProperty(k)) { st.inv[k] -= o.cost[k]; } } }
+    if (o.gain) { for (k in o.gain) { if (o.gain.hasOwnProperty(k)) { st.inv[k] = (st.inv[k] || 0) + o.gain[k]; } } }
+    if (o.rep) { st.player.rep += o.rep; }
+    if (o.prest) { st.player.prestige += o.prest; }
+    st.dynasty.events++; G.ui.refresh(); G.save(false); return true;
+  };
+  function dailyEvent() {
+    var st = G.state, ev;
+    if (st.dynasty.heirs > 0) { st.player.prestige += st.dynasty.heirs * D.DYN.heirPrestige; }
+    G.checkVictory();
+    if (Math.random() < D.DYN.eventChance && G.ui.event) { ev = D.EVENTS[Math.floor(Math.random() * D.EVENTS.length)]; G.ui.event(ev); }
+  }
   /* a cada novo dia, aliados enviam tributo */
   function newDay() {
     var n = G.allyCount(), mt = G.state.map ? G.mapTribute() : 0;
     if (G.state.map && G.state.army) { econDay(); }
+    if (G.state.dynasty && G.mapAvailable()) { dailyEvent(); }
     if (mt > 0) {
       G.state.inv.shell += mt;
       G.ui.toast('Tributo dos territórios aliados: +' + mt + ' colares de conchas.');
