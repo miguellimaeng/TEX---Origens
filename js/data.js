@@ -1,0 +1,308 @@
+/* TEX ORIGINS - data.js
+ * Dados configuráveis do jogo (itens, receitas, construcoes, missoes, povos, classes) e icones vetoriais.
+ * Conteudo e dados ficam separados da logica para facilitar a ampliacao.
+ */
+(function () {
+  'use strict';
+  var T = window.TEX;
+  var D = T.Data = {};
+
+  D.ITEMS = {
+    wood:   { name: 'Madeira', icon: 'wood', desc: 'Troncos e galhos para construir e fabricar.' },
+    stone:  { name: 'Pedra', icon: 'stone', desc: 'Material para ferramentas e alicerces.' },
+    berry:  { name: 'Frutas silvestres', icon: 'berry', food: 12, water: 3, desc: 'Colhidas nos arbustos. Matam a fome e um pouco da sede.' },
+    meat:   { name: 'Carne crua', icon: 'meat', food: 10, desc: 'Melhor se for cozida na fogueira.' },
+    cooked: { name: 'Carne assada', icon: 'cooked', food: 38, hp: 8, desc: 'Refeição substanciosa.' },
+    axe:    { name: 'Machado de pedra', icon: 'axe', tool: 'axe', desc: 'Corta árvores com mais rapidez e rende mais madeira.' },
+    pick:   { name: 'Picareta de pedra', icon: 'pick', tool: 'pick', desc: 'Quebra pedras e rende mais material.' },
+    spear:  { name: 'Lança', icon: 'spear', tool: 'spear', desc: 'Arma para caça e defesa.' },
+    seed:   { name: 'Sementes', icon: 'seed', desc: 'Para plantar mandioca numa área de cultivo. Saem dos arbustos de frutas.' },
+    manioc: { name: 'Mandioca', icon: 'manioc', food: 26, desc: 'Raiz farta e nutritiva, base da alimentação de muitos povos.' },
+    fish:   { name: 'Peixe cru', icon: 'fish', food: 10, desc: 'Pescado no rio. Fica melhor assado na fogueira.' },
+    grilled:{ name: 'Peixe assado', icon: 'grilled', food: 32, hp: 6, desc: 'Peixe assado na brasa.' },
+    rod:    { name: 'Vara de pesca', icon: 'rod', tool: 'rod', desc: 'Permite pescar no rio quando você não está com sede.' },
+    hoe:    { name: 'Enxada de pedra', icon: 'hoe', tool: 'hoe', desc: 'Rende mais mandioca na colheita.' }
+  };
+  D.RESOURCE_ORDER = ['wood', 'stone', 'berry', 'meat', 'cooked', 'seed', 'manioc', 'fish', 'grilled'];
+  D.TOOL_ORDER = ['axe', 'pick', 'spear', 'rod', 'hoe'];
+  /* itens consumiveis que contam como alimento no painel */
+  D.FOODS = ['berry', 'meat', 'cooked', 'manioc', 'fish', 'grilled'];
+
+  D.RECIPES = [
+    { id: 'axe',   cost: { wood: 3, stone: 2 }, text: 'Primeira ferramenta de todo explorador.' },
+    { id: 'pick',  cost: { wood: 3, stone: 3 }, text: 'Para extrair pedra com eficiência.' },
+    { id: 'spear', cost: { wood: 2, stone: 1 }, text: 'Para caçar e se defender.' },
+    { id: 'rod',   cost: { wood: 3, stone: 1 }, needs: 'workshop', text: 'Para pescar no rio. Exige uma oficina por perto.' },
+    { id: 'hoe',   cost: { wood: 3, stone: 3 }, needs: 'workshop', text: 'Aumenta a colheita. Exige uma oficina por perto.' }
+  ];
+
+  /* radius = folga ao posicionar; gate = liberada ao concluir o Capitulo I */
+  D.BUILDS = [
+    { id: 'fire',  name: 'Fogueira', icon: 'fire', cost: { wood: 5, stone: 3 }, radius: 0.9, desc: 'Aquece, ilumina a noite e cozinha carne e peixe.' },
+    { id: 'house', name: 'Moradia', icon: 'house', cost: { wood: 12, stone: 5 }, radius: 2.6, desc: 'Abrigo para descansar e recuperar a energia.' },
+    { id: 'workshop', name: 'Oficina', icon: 'hammer', gate: true, cost: { wood: 10, stone: 6 }, radius: 1.4, desc: 'Bancada para fabricar vara de pesca e enxada.' },
+    { id: 'farm', name: 'Área de cultivo', icon: 'manioc', gate: true, cost: { wood: 4 }, radius: 1.6, desc: 'Terra preparada para plantar mandioca. Cresce com o tempo, inclusive enquanto você dorme.' },
+    { id: 'storage', name: 'Depósito', icon: 'bag', gate: true, cost: { wood: 10, stone: 2 }, radius: 1.0, desc: 'Guarda recursos e alimentos da comunidade.' },
+    { id: 'fence', name: 'Cerca', icon: 'fence', gate: true, cost: { wood: 2 }, radius: 0.45, desc: 'Peça de cerca de 1 m. Você continua posicionando peças até cancelar.' }
+  ];
+  /* raio de folga de cada tipo ja construido e raio de colisao com o jogador */
+  D.CLEAR = { house: 2.4, fire: 0.9, workshop: 1.4, farm: 1.6, storage: 1.0, fence: 0.45 };
+  D.COLL = { house: 2.0, fire: 0.55, workshop: 1.0, farm: 0, storage: 0.8, fence: 0.5 };
+  D.GROW_MIN = 720; // minutos de jogo para a mandioca amadurecer (3 min reais)
+
+  /* ---------- povos (fictício / jogabilidade) ---------- */
+  D.CIVS = [
+    { id: 'guarani', name: 'Guarani', region: 'São Paulo', skin: [150, 104, 72], cloth: [170, 70, 50], cloth2: [236, 214, 170], hair: [28, 20, 16], note: 'Povo de referência do território de São Paulo.', bonus: 'Sobrevivência +1' },
+    { id: 'tupinamba', name: 'Tupinambá', region: 'Rio de Janeiro', skin: [166, 116, 80], cloth: [196, 60, 52], cloth2: [225, 190, 120], hair: [24, 18, 14], note: 'Povo de referência do território do Rio de Janeiro.', bonus: 'Construção +1' },
+    { id: 'pataxo', name: 'Pataxó', region: 'Bahia', skin: [140, 96, 64], cloth: [52, 120, 150], cloth2: [232, 200, 140], hair: [22, 16, 12], note: 'Povo de referência do território da Bahia.', bonus: 'Carisma +1' },
+    { id: 'munduruku', name: 'Munduruku', region: 'Pará', skin: [156, 108, 70], cloth: [60, 120, 70], cloth2: [210, 170, 100], hair: [26, 18, 14], note: 'Povo de referência do território do Pará.', bonus: 'Resistência +1' }
+  ];
+
+  D.CLASSES = [
+    { id: 'guerreiro', name: 'Guerreiro', icon: 'sword', attrs: { forca: 6, resistencia: 5, agilidade: 4, inteligencia: 2, lideranca: 3, carisma: 2, diplomacia: 1, conhecimento: 1, construcao: 2, sobrevivencia: 3 }, desc: 'Combate corpo a corpo e proteção da comunidade.' },
+    { id: 'cacador', name: 'Caçador', icon: 'spear', attrs: { forca: 4, resistencia: 4, agilidade: 6, inteligencia: 2, lideranca: 1, carisma: 2, diplomacia: 1, conhecimento: 2, construcao: 2, sobrevivencia: 5 }, desc: 'Rastreia animais e se move com agilidade.' },
+    { id: 'explorador', name: 'Explorador', icon: 'map', attrs: { forca: 3, resistencia: 4, agilidade: 5, inteligencia: 4, lideranca: 2, carisma: 2, diplomacia: 2, conhecimento: 4, construcao: 1, sobrevivencia: 4 }, desc: 'Conhece rotas e territórios.' },
+    { id: 'agricultor', name: 'Agricultor', icon: 'berry', attrs: { forca: 4, resistencia: 5, agilidade: 3, inteligencia: 3, lideranca: 2, carisma: 3, diplomacia: 2, conhecimento: 3, construcao: 2, sobrevivencia: 4 }, desc: 'Cultiva alimentos e sustenta a aldeia.' },
+    { id: 'artesao', name: 'Artesão', icon: 'hammer', attrs: { forca: 3, resistencia: 3, agilidade: 3, inteligencia: 5, lideranca: 2, carisma: 3, diplomacia: 2, conhecimento: 4, construcao: 5, sobrevivencia: 2 }, desc: 'Fabrica ferramentas e objetos de qualidade.' },
+    { id: 'comerciante', name: 'Comerciante', icon: 'bag', attrs: { forca: 2, resistencia: 3, agilidade: 3, inteligencia: 4, lideranca: 3, carisma: 6, diplomacia: 5, conhecimento: 3, construcao: 1, sobrevivencia: 2 }, desc: 'Negocia, viaja e conecta povos.' },
+    { id: 'construtor', name: 'Construtor', icon: 'house', attrs: { forca: 5, resistencia: 5, agilidade: 2, inteligencia: 3, lideranca: 2, carisma: 2, diplomacia: 1, conhecimento: 3, construcao: 6, sobrevivencia: 3 }, desc: 'Ergue moradias e obras comunitárias.' },
+    { id: 'estrategista', name: 'Estrategista', icon: 'scroll', attrs: { forca: 2, resistencia: 3, agilidade: 3, inteligencia: 6, lideranca: 5, carisma: 4, diplomacia: 4, conhecimento: 5, construcao: 2, sobrevivencia: 2 }, desc: 'Planeja, lidera e negocia.' }
+  ];
+  D.ATTR_NAMES = { forca: 'Força', resistencia: 'Resistência', agilidade: 'Agilidade', inteligencia: 'Inteligência', lideranca: 'Liderança', carisma: 'Carisma', diplomacia: 'Diplomacia', conhecimento: 'Conhecimento', construcao: 'Construção', sobrevivencia: 'Sobrevivência' };
+
+  D.SKIN_TONES = [[236, 196, 160], [200, 150, 108], [160, 108, 72], [112, 74, 50]];
+  D.CLOTH_COLORS = [[170, 70, 50], [52, 120, 150], [60, 120, 70], [200, 160, 60], [110, 70, 140], [90, 90, 100]];
+
+  /* ---------- missoes ---------- */
+  D.CHAPTERS = [
+    { n: 'I', name: 'Sobrevivência', ready: true },
+    { n: 'II', name: 'O nascimento da comunidade', ready: true },
+    { n: 'III', name: 'O líder de guerreiros', ready: false },
+    { n: 'IV', name: 'A formação de uma nação', ready: false },
+    { n: 'V', name: 'A ascensão das civilizações', ready: false },
+    { n: 'VI', name: 'A chegada dos estrangeiros', ready: false }
+  ];
+
+  D.QUESTS = [
+    {
+      id: 'q_abrigo', chapter: 'Capítulo I — Sobrevivência', title: 'Seu primeiro abrigo', cat: 'Principal',
+      giver: 'Anciã Yara', place: 'Clareira do Rio',
+      desc: 'Você chegou com quase nada. Antes que a noite caia, aprenda a tirar da floresta o que precisa: reúna materiais, fabrique ferramentas, erga uma moradia e acenda uma fogueira.',
+      objectives: [
+        { t: 'Explorar a região até o rio', key: 'river', target: 1 },
+        { t: 'Coletar madeira', key: 'wood', target: 15 },
+        { t: 'Coletar pedras', key: 'stone', target: 5 },
+        { t: 'Fabricar ferramentas (machado e picareta)', key: 'tools', target: 2 },
+        { t: 'Escolher um local adequado', key: 'site', target: 1 },
+        { t: 'Construir uma moradia', key: 'house', target: 1 },
+        { t: 'Acender uma fogueira', key: 'fire', target: 1 },
+        { t: 'Conseguir alimentos', key: 'food', target: 3 },
+        { t: 'Descansar na moradia', key: 'rest', target: 1 }
+      ],
+      reward: { xp: 150, items: { wood: 10, stone: 5 }, text: 'Novas construções liberadas: oficina, área de cultivo, depósito e cerca. Fale com a Anciã Yara para o Capítulo II.' }
+    },
+    {
+      id: 'q_colheita', chapter: 'Capítulo II — O nascimento da comunidade', title: 'A primeira colheita', cat: 'Principal',
+      giver: 'Anciã Yara', place: 'Clareira do Rio',
+      desc: 'Uma comunidade se sustenta com o que planta e pesca, e guarda o que sobra. Monte uma oficina, prepare a terra, plante mandioca, pesque e organize um depósito.',
+      objectives: [
+        { t: 'Construir uma oficina', key: 'workshop', target: 1 },
+        { t: 'Fabricar vara de pesca e enxada', key: 'tools2', target: 2 },
+        { t: 'Preparar uma área de cultivo', key: 'farmbuilt', target: 1 },
+        { t: 'Plantar mandioca', key: 'planted', target: 1 },
+        { t: 'Colher mandioca', key: 'harvest', target: 1 },
+        { t: 'Pescar um peixe', key: 'fish', target: 1 },
+        { t: 'Construir um depósito', key: 'storage', target: 1 },
+        { t: 'Guardar recursos no depósito', key: 'stored', target: 1 }
+      ],
+      reward: { xp: 220, items: { berry: 5, seed: 3, wood: 10 }, text: 'A aldeia agora tem comida e estoque. Os próximos capítulos chegarão nas próximas versões.' }
+    }
+  ];
+
+  /* ---------- habilidades: 1 ponto por nivel, ate 3 niveis cada ---------- */
+  D.SKILL_MAX = 3;
+  D.SKILLS = [
+    { id: 'lenhador', name: 'Lenhador', icon: 'axe', desc: 'Corta árvores 25% mais rápido por nível.' },
+    { id: 'minerador', name: 'Minerador', icon: 'pick', desc: 'Quebra pedras 25% mais rápido por nível.' },
+    { id: 'coletor', name: 'Coletor', icon: 'berry', desc: '+1 fruta por colheita e +10% de chance de sementes por nível.' },
+    { id: 'cacador', name: 'Caçador', icon: 'spear', desc: '+2 de dano por nível; no nível 3, +1 carne por caça.' },
+    { id: 'pescador', name: 'Pescador', icon: 'fish', desc: '+8% de chance de fisgar por nível.' },
+    { id: 'lavrador', name: 'Lavrador', icon: 'manioc', desc: '+1 mandioca por colheita e cultivo 15% mais rápido por nível.' },
+    { id: 'resistente', name: 'Resistente', icon: 'heart', desc: '+8 de vida máxima por nível.' },
+    { id: 'corredor', name: 'Corredor', icon: 'run', desc: 'Corre 4% mais rápido e gasta 20% menos energia por nível.' }
+  ];
+
+  D.xpNeeded = function (level) { return Math.round(40 + level * level * 22); };
+
+  /* ---------- icones vetoriais (canvas -> dataURL) ---------- */
+  var cache = {};
+  function poly(c, pts, fill, stroke) {
+    c.beginPath(); c.moveTo(pts[0], pts[1]);
+    for (var i = 2; i < pts.length; i += 2) { c.lineTo(pts[i], pts[i + 1]); }
+    c.closePath(); c.fillStyle = fill; c.fill();
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); }
+  }
+  function circ(c, x, y, r, fill, stroke) {
+    c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fillStyle = fill; c.fill();
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); }
+  }
+  function line(c, x0, y0, x1, y1, col, w) {
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.stroke();
+  }
+  var DRAW = {
+    wood: function (c) {
+      line(c, 12, 44, 50, 22, '#6b4423', 12); line(c, 12, 44, 50, 22, '#a8743c', 8);
+      circ(c, 50, 22, 6, '#e0b878', '#6b4423'); circ(c, 50, 22, 2.4, '#b88848');
+      line(c, 14, 28, 46, 46, '#6b4423', 12); line(c, 14, 28, 46, 46, '#94643a', 8);
+      circ(c, 46, 46, 6, '#e0b878', '#6b4423'); circ(c, 46, 46, 2.4, '#b88848');
+    },
+    stone: function (c) {
+      poly(c, [10, 44, 18, 22, 34, 14, 50, 24, 54, 44, 38, 52], '#8c8f96', '#3c3f46');
+      poly(c, [18, 22, 34, 14, 36, 30, 22, 34], '#b6b9c0'); poly(c, [36, 30, 50, 24, 54, 44, 40, 44], '#6c6f76');
+    },
+    berry: function (c) {
+      line(c, 32, 12, 30, 28, '#3b7a3a', 3); poly(c, [32, 14, 46, 10, 40, 22], '#4aa04a');
+      circ(c, 22, 40, 11, '#c42b45', '#6e1226'); circ(c, 42, 42, 11, '#d63a54', '#6e1226'); circ(c, 32, 32, 10, '#b3203a', '#6e1226');
+      circ(c, 19, 37, 3, 'rgba(255,255,255,.5)'); circ(c, 39, 39, 3, 'rgba(255,255,255,.5)');
+    },
+    meat: function (c) {
+      circ(c, 28, 28, 18, '#b53a2c', '#5e1a12'); circ(c, 22, 22, 6, '#d9715f');
+      line(c, 38, 38, 52, 52, '#efe3c8', 7); circ(c, 54, 54, 5, '#efe3c8', '#9c8c6a'); circ(c, 50, 56, 4, '#efe3c8');
+    },
+    cooked: function (c) {
+      circ(c, 28, 28, 18, '#8a4a22', '#3e1e0a'); circ(c, 22, 22, 6, '#c27a42');
+      line(c, 38, 38, 52, 52, '#efe3c8', 7); circ(c, 54, 54, 5, '#efe3c8', '#9c8c6a'); circ(c, 50, 56, 4, '#efe3c8');
+      line(c, 26, 8, 26, 14, 'rgba(255,255,255,.7)', 3); line(c, 34, 6, 34, 12, 'rgba(255,255,255,.7)', 3);
+    },
+    axe: function (c) {
+      line(c, 14, 54, 44, 14, '#6b4423', 6);
+      poly(c, [34, 12, 56, 20, 50, 34, 40, 28], '#9a9ea8', '#3c3f46'); poly(c, [34, 12, 44, 15, 42, 28, 40, 28], '#c4c8d0');
+    },
+    pick: function (c) {
+      line(c, 14, 54, 46, 20, '#6b4423', 6);
+      c.beginPath(); c.moveTo(14, 24); c.quadraticCurveTo(38, 8, 58, 30); c.lineWidth = 7; c.strokeStyle = '#7e828c'; c.lineCap = 'round'; c.stroke();
+      c.beginPath(); c.moveTo(16, 24); c.quadraticCurveTo(38, 11, 56, 30); c.lineWidth = 3; c.strokeStyle = '#b4b8c0'; c.stroke();
+    },
+    spear: function (c) {
+      line(c, 10, 56, 46, 20, '#7a5230', 5); poly(c, [44, 8, 58, 6, 56, 20, 46, 22], '#b9bdc6', '#3c3f46');
+    },
+    fire: function (c) {
+      line(c, 12, 54, 52, 46, '#6b4423', 7); line(c, 14, 46, 50, 54, '#8a5a30', 7);
+      poly(c, [32, 6, 46, 26, 50, 40, 40, 50, 24, 50, 14, 40, 20, 26, 26, 30], '#e8641a');
+      poly(c, [32, 20, 42, 34, 42, 44, 32, 48, 22, 44, 24, 32], '#f6b52a'); poly(c, [32, 32, 37, 42, 32, 46, 27, 42], '#fff2a0');
+    },
+    house: function (c) {
+      poly(c, [10, 30, 32, 8, 54, 30], '#c9a24a', '#5a4010'); poly(c, [14, 30, 50, 30, 50, 54, 14, 54], '#a8743c', '#4a2c10');
+      poly(c, [27, 54, 27, 38, 37, 38, 37, 54], '#3b2410');
+    },
+    seed: function (c) {
+      c.save(); c.translate(22, 40); c.rotate(-0.6); c.beginPath(); c.ellipse(0, 0, 7, 12, 0, 0, 6.2832); c.fillStyle = '#b98a4a'; c.fill(); c.strokeStyle = '#5a3c14'; c.lineWidth = 2; c.stroke(); c.restore();
+      c.save(); c.translate(40, 36); c.rotate(0.5); c.beginPath(); c.ellipse(0, 0, 7, 12, 0, 0, 6.2832); c.fillStyle = '#a8763a'; c.fill(); c.strokeStyle = '#5a3c14'; c.lineWidth = 2; c.stroke(); c.restore();
+      c.save(); c.translate(32, 20); c.rotate(0.1); c.beginPath(); c.ellipse(0, 0, 6, 10, 0, 0, 6.2832); c.fillStyle = '#c99a58'; c.fill(); c.strokeStyle = '#5a3c14'; c.lineWidth = 2; c.stroke(); c.restore();
+    },
+    manioc: function (c) {
+      poly(c, [10, 30, 46, 14, 56, 22, 20, 44], '#a8794a', '#4e3216'); poly(c, [20, 44, 56, 22, 58, 30, 26, 52], '#d8c49a', '#6b5320');
+      line(c, 12, 22, 4, 10, '#3b7a3a', 3); line(c, 14, 20, 20, 6, '#4aa04a', 3); line(c, 16, 22, 30, 8, '#3b7a3a', 3);
+    },
+    fish: function (c) {
+      c.beginPath(); c.ellipse(28, 32, 20, 11, 0, 0, 6.2832); c.fillStyle = '#6f9fbf'; c.fill(); c.strokeStyle = '#2a4a63'; c.lineWidth = 2; c.stroke();
+      poly(c, [46, 32, 60, 20, 60, 44], '#5a88a8', '#2a4a63'); circ(c, 16, 29, 3, '#fff', '#222'); line(c, 24, 24, 24, 40, 'rgba(255,255,255,.35)', 2);
+    },
+    grilled: function (c) {
+      c.beginPath(); c.ellipse(28, 32, 20, 11, 0, 0, 6.2832); c.fillStyle = '#c98a3e'; c.fill(); c.strokeStyle = '#5a3210'; c.lineWidth = 2; c.stroke();
+      poly(c, [46, 32, 60, 20, 60, 44], '#a8702a', '#5a3210'); circ(c, 16, 29, 3, '#fff', '#222'); line(c, 22, 28, 38, 28, '#6a3c14', 2); line(c, 22, 36, 38, 36, '#6a3c14', 2);
+      line(c, 26, 8, 26, 14, 'rgba(255,255,255,.7)', 3); line(c, 34, 6, 34, 12, 'rgba(255,255,255,.7)', 3);
+    },
+    rod: function (c) {
+      line(c, 10, 56, 50, 10, '#7a5230', 4); c.beginPath(); c.moveTo(50, 10); c.quadraticCurveTo(60, 30, 52, 46); c.lineWidth = 1.5; c.strokeStyle = '#ddd'; c.stroke();
+      circ(c, 52, 50, 4, '#d44', '#611');
+    },
+    hoe: function (c) {
+      line(c, 14, 56, 44, 12, '#6b4423', 6); poly(c, [38, 8, 58, 18, 54, 28, 38, 20], '#8c8f96', '#3c3f46');
+    },
+    fence: function (c) {
+      line(c, 6, 24, 58, 24, '#a8743c', 6); line(c, 6, 42, 58, 42, '#a8743c', 6);
+      poly(c, [10, 14, 18, 14, 18, 56, 10, 56], '#8a5a30', '#4a2c10'); poly(c, [30, 14, 38, 14, 38, 56, 30, 56], '#8a5a30', '#4a2c10'); poly(c, [48, 14, 56, 14, 56, 56, 48, 56], '#8a5a30', '#4a2c10');
+    },
+    heart: function (c) {
+      c.beginPath(); c.moveTo(32, 54); c.bezierCurveTo(4, 34, 14, 10, 32, 24); c.bezierCurveTo(50, 10, 60, 34, 32, 54);
+      c.fillStyle = '#d63a4a'; c.fill(); c.strokeStyle = '#6e1226'; c.lineWidth = 3; c.stroke();
+    },
+    drop: function (c) {
+      c.beginPath(); c.moveTo(32, 6); c.bezierCurveTo(54, 32, 52, 56, 32, 56); c.bezierCurveTo(12, 56, 10, 32, 32, 6);
+      c.fillStyle = '#3d9ad6'; c.fill(); c.strokeStyle = '#17496e'; c.lineWidth = 3; c.stroke(); circ(c, 24, 38, 4, 'rgba(255,255,255,.55)');
+    },
+    bolt: function (c) {
+      poly(c, [36, 4, 14, 36, 30, 36, 24, 60, 50, 26, 34, 26], '#f1c232', '#7a5a08');
+    },
+    food: function (c) { DRAW.meat(c); },
+    star: function (c) {
+      poly(c, [32, 4, 40, 24, 60, 24, 44, 38, 50, 58, 32, 46, 14, 58, 20, 38, 4, 24, 24, 24], '#f1c232', '#7a5a08');
+    },
+    scroll: function (c) {
+      poly(c, [12, 12, 52, 12, 52, 52, 12, 52], '#e6d3a1', '#6b4a1a');
+      line(c, 20, 24, 44, 24, '#6b4a1a', 3); line(c, 20, 32, 44, 32, '#6b4a1a', 3); line(c, 20, 40, 36, 40, '#6b4a1a', 3);
+    },
+    bag: function (c) {
+      c.beginPath(); c.moveTo(16, 24); c.bezierCurveTo(6, 40, 8, 58, 32, 58); c.bezierCurveTo(56, 58, 58, 40, 48, 24); c.closePath();
+      c.fillStyle = '#9a6a38'; c.fill(); c.strokeStyle = '#4a2c10'; c.lineWidth = 3; c.stroke();
+      poly(c, [18, 16, 46, 16, 48, 26, 16, 26], '#7a5028', '#4a2c10'); circ(c, 32, 40, 5, '#d4a84a', '#4a2c10');
+    },
+    hammer: function (c) {
+      line(c, 14, 54, 40, 24, '#6b4423', 6); poly(c, [30, 10, 54, 20, 48, 34, 24, 24], '#8c8f96', '#3c3f46');
+    },
+    gear: function (c) {
+      var i, a;
+      for (i = 0; i < 8; i++) { a = i * Math.PI / 4; circ(c, 32 + Math.cos(a) * 20, 32 + Math.sin(a) * 20, 6, '#c9a24a'); }
+      circ(c, 32, 32, 19, '#c9a24a', '#6b5018'); circ(c, 32, 32, 8, '#2a2118', '#6b5018');
+    },
+    sword: function (c) {
+      line(c, 14, 50, 46, 14, '#c4c8d0', 7); line(c, 14, 50, 46, 14, '#8c8f96', 2); line(c, 8, 44, 24, 56, '#c9a24a', 5); line(c, 10, 54, 6, 58, '#6b4423', 6);
+    },
+    map: function (c) {
+      poly(c, [8, 14, 24, 10, 40, 14, 56, 10, 56, 50, 40, 54, 24, 50, 8, 54], '#e6d3a1', '#6b4a1a');
+      line(c, 24, 10, 24, 50, '#6b4a1a', 2); line(c, 40, 14, 40, 54, '#6b4a1a', 2); circ(c, 32, 32, 4, '#c42b45');
+    },
+    hand: function (c) {
+      circ(c, 32, 36, 16, '#d9a878', '#6b4a2a'); circ(c, 20, 18, 5, '#d9a878', '#6b4a2a'); circ(c, 30, 14, 5, '#d9a878', '#6b4a2a'); circ(c, 40, 16, 5, '#d9a878', '#6b4a2a');
+    },
+    run: function (c) {
+      circ(c, 36, 10, 6, '#e8d9b0'); line(c, 36, 16, 30, 36, '#e8d9b0', 7); line(c, 30, 36, 18, 52, '#e8d9b0', 6); line(c, 30, 36, 44, 42, '#e8d9b0', 6);
+      line(c, 44, 42, 46, 56, '#e8d9b0', 6); line(c, 34, 22, 48, 28, '#e8d9b0', 5); line(c, 34, 22, 22, 28, '#e8d9b0', 5);
+    },
+    check: function (c) { line(c, 12, 34, 26, 48, '#6fd46f', 9); line(c, 26, 48, 52, 16, '#6fd46f', 9); },
+    cross: function (c) { line(c, 14, 14, 50, 50, '#e46a6a', 9); line(c, 50, 14, 14, 50, '#e46a6a', 9); },
+    rotate: function (c) {
+      c.beginPath(); c.arc(32, 32, 18, 0.4, 5.4); c.lineWidth = 7; c.strokeStyle = '#e8d9b0'; c.lineCap = 'round'; c.stroke();
+      poly(c, [46, 8, 56, 26, 36, 24], '#e8d9b0');
+    },
+    lock: function (c) {
+      c.beginPath(); c.arc(32, 26, 10, Math.PI, 0); c.lineWidth = 5; c.strokeStyle = '#9a9a9a'; c.stroke();
+      poly(c, [16, 28, 48, 28, 48, 54, 16, 54], '#7a7a7a', '#3a3a3a');
+    },
+    talk: function (c) {
+      c.beginPath(); c.moveTo(10, 14); c.lineTo(54, 14); c.lineTo(54, 42); c.lineTo(32, 42); c.lineTo(20, 54); c.lineTo(22, 42); c.lineTo(10, 42); c.closePath();
+      c.fillStyle = '#e8d9b0'; c.fill(); c.strokeStyle = '#6b5018'; c.lineWidth = 3; c.stroke();
+      circ(c, 22, 28, 3, '#6b5018'); circ(c, 32, 28, 3, '#6b5018'); circ(c, 42, 28, 3, '#6b5018');
+    },
+    bed: function (c) {
+      poly(c, [8, 34, 56, 34, 56, 48, 8, 48], '#a8743c', '#4a2c10'); poly(c, [8, 26, 28, 26, 28, 36, 8, 36], '#e8d9b0', '#6b5018'); poly(c, [28, 30, 56, 30, 56, 36, 28, 36], '#b53a2c');
+      line(c, 10, 48, 10, 56, '#4a2c10', 4); line(c, 54, 48, 54, 56, '#4a2c10', 4);
+    }
+  };
+  D.icon = function (name) {
+    if (cache[name]) { return cache[name]; }
+    var fn = DRAW[name];
+    var cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 64;
+    var c = cv.getContext('2d');
+    if (fn) { try { fn(c); } catch (e) { /* icone opcional */ } }
+    var url = '';
+    try { url = cv.toDataURL('image/png'); } catch (e2) { url = ''; }
+    cache[name] = url;
+    return url;
+  };
+  D.iconImg = function (name, cls) {
+    return '<img class="ico ' + (cls || '') + '" alt="" src="' + D.icon(name) + '">';
+  };
+})();

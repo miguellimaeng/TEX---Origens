@@ -1,0 +1,805 @@
+/* TEX ORIGINS - ui.js
+ * Interface, entrada (toque / teclado / mouse), menus, dialogos, minimapa e laco principal.
+ * ES5 puro, eventos de toque legados (sem Pointer Events), sem CSS/JS moderno.
+ */
+(function () {
+  'use strict';
+  var T = window.TEX, R = T.Render, S = T.Scene, G = T.Game, D = T.Data, Wd = T.World;
+  var U = T.UI = {};
+  var clamp = T.clamp;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  var settings = { quality: null, fps: false };
+  var screenName = 'title';
+  var modalOpen = false, dialogOpen = false, modalTab = 'inv';
+  var dialogActions = [];
+  var questDlgSeq = 0;
+  var hudDirty = true;
+  var fpsAvg = 60, frameCount = 0, lastScaleChange = 0;
+  var cssW = 800, cssH = 450;
+
+  /* ---------- suporte a listeners passivos ---------- */
+  var passiveOk = false;
+  try {
+    var po = Object.defineProperty({}, 'passive', { get: function () { passiveOk = true; return false; } });
+    window.addEventListener('tex_probe', null, po);
+  } catch (e) { passiveOk = false; }
+  function nopass() { return passiveOk ? { passive: false } : false; }
+
+  /* ---------- helpers de botao ---------- */
+  function press(el, down, up) {
+    var touched = false, tid = 0;
+    function dn(e) { if (e.cancelable) { e.preventDefault(); } el.classList.add('down'); if (down) { down(e); } }
+    function upf(e) { if (e.cancelable) { e.preventDefault(); } el.classList.remove('down'); if (up) { up(e); } }
+    el.addEventListener('touchstart', function (e) { touched = true; clearTimeout(tid); dn(e); }, nopass());
+    el.addEventListener('touchend', function (e) { upf(e); tid = setTimeout(function () { touched = false; }, 700); }, nopass());
+    el.addEventListener('touchcancel', function (e) { upf(e); tid = setTimeout(function () { touched = false; }, 700); }, nopass());
+    el.addEventListener('mousedown', function (e) { if (touched) { return; } dn(e); }, false);
+    el.addEventListener('mouseup', function (e) { if (touched) { return; } upf(e); }, false);
+    el.addEventListener('mouseleave', function (e) { if (touched) { return; } if (el.classList.contains('down')) { upf(e); } }, false);
+  }
+  function tap(el, fn) { press(el, fn, null); }
+  /* clique simples (menus/modais): usa 'click' nativo */
+  function click(el, fn) { el.addEventListener('click', function (e) { e.preventDefault(); fn(e); }, false); }
+  function delegate(container, fn) {
+    container.addEventListener('click', function (e) {
+      var t = e.target;
+      while (t && t !== container) {
+        if (t.getAttribute && t.getAttribute('data-act')) { e.preventDefault(); fn(t.getAttribute('data-act'), t, e); return; }
+        t = t.parentNode;
+      }
+    }, false);
+  }
+
+  /* ---------- configuracoes ---------- */
+  function loadSettings() {
+    var raw = T.store.get('texorigins_settings');
+    try { if (raw) { var s = JSON.parse(raw); if (s) { settings.quality = s.quality || null; settings.fps = !!s.fps; } } } catch (e) { /* padrao */ }
+    if (!settings.quality || !S.QUALITY[settings.quality]) {
+      if (T.caps.legacy) { settings.quality = 'legacy'; }
+      else if (!T.caps.touch && T.caps.cores >= 6) { settings.quality = 'advanced'; }
+      else { settings.quality = 'balanced'; }
+    }
+  }
+  function saveSettings() { T.store.set('texorigins_settings', JSON.stringify(settings)); }
+  function applyQuality(id) {
+    settings.quality = id; S.setQuality(id); saveSettings(); resize();
+  }
+
+  /* ---------- toast ---------- */
+  var toastT = 0;
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg; el.classList.remove('hidden');
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { el.classList.add('hidden'); }, 2800);
+  }
+  U.toast = toast;
+
+  /* ---------- telas ---------- */
+  function showScreen(name) {
+    screenName = name;
+    var ids = { title: 'screen-title', slots: 'screen-slots', create: 'screen-create' };
+    for (var k in ids) { if (ids.hasOwnProperty(k)) { T.setCls($(ids[k]), 'hidden', k !== name); } }
+    T.setCls($('hud'), 'hidden', name !== 'play');
+    if (name === 'play') { hudDirty = true; }
+  }
+
+  /* ---------- saves ---------- */
+  var slotMode = 'new', chosenSlot = 1;
+  function openSlots(mode) {
+    slotMode = mode;
+    $('slots-title').textContent = mode === 'new' ? 'Novo jogo — escolha um espaço' : 'Continuar campanha';
+    var html = '', any = false;
+    for (var i = 1; i <= 3; i++) {
+      var inf = G.slotInfo(i);
+      if (inf) { any = true; }
+      html += '<div class="slot"><div class="info">';
+      if (inf) {
+        html += '<b>' + esc(inf.name) + '</b>';
+        if (!inf.broken) {
+          html += '<div>Nível ' + inf.level + ' · Dia ' + inf.day + ' · ' + esc(clsName(inf.cls)) + '</div><div>Salvo em ' + new Date(inf.savedAt).toLocaleString() + '</div>';
+        }
+      } else { html += '<b>Espaço ' + i + '</b><div>Vazio</div>'; }
+      html += '</div>';
+      if (mode === 'new') { html += '<button class="btn" data-act="slot-new" data-i="' + i + '">' + (inf ? 'Sobrescrever' : 'Novo jogo') + '</button>'; }
+      else if (inf) { html += '<button class="btn gold" data-act="slot-load" data-i="' + i + '">Jogar</button><button class="btn" data-act="slot-del" data-i="' + i + '">Excluir</button>'; }
+      html += '</div>';
+    }
+    if (mode === 'load' && !any) { toast('Nenhuma campanha salva ainda.'); return; }
+    $('slots-list').innerHTML = html;
+    showScreen('slots');
+  }
+  function clsName(id) { for (var i = 0; i < D.CLASSES.length; i++) { if (D.CLASSES[i].id === id) { return D.CLASSES[i].name; } } return ''; }
+
+  /* ---------- criacao de personagem ---------- */
+  var cc = { civ: 'guarani', cls: 'explorador', skin: 1, cloth: 0 };
+  function openCreate(slot) {
+    chosenSlot = slot;
+    var h = '', i;
+    for (i = 0; i < D.CIVS.length; i++) {
+      var c = D.CIVS[i];
+      h += '<div class="card' + (cc.civ === c.id ? ' sel' : '') + '" data-act="civ" data-id="' + c.id + '"><b>' + c.name + '</b><small>' + c.region + ' · ' + c.bonus + '</small></div>';
+    }
+    $('c-civ').innerHTML = h;
+    h = '';
+    for (i = 0; i < D.CLASSES.length; i++) {
+      var k = D.CLASSES[i];
+      h += '<div class="card' + (cc.cls === k.id ? ' sel' : '') + '" data-act="cls" data-id="' + k.id + '"><b>' + k.name + '</b></div>';
+    }
+    $('c-cls').innerHTML = h;
+    h = '';
+    for (i = 0; i < D.SKIN_TONES.length; i++) {
+      var s = D.SKIN_TONES[i];
+      h += '<span class="sw' + (cc.skin === i ? ' sel' : '') + '" data-act="skin" data-i="' + i + '" style="background:rgb(' + s.join(',') + ')"></span>';
+    }
+    $('c-skin').innerHTML = h;
+    h = '';
+    for (i = 0; i < D.CLOTH_COLORS.length; i++) {
+      var cl = D.CLOTH_COLORS[i];
+      h += '<span class="sw' + (cc.cloth === i ? ' sel' : '') + '" data-act="cloth" data-i="' + i + '" style="background:rgb(' + cl.join(',') + ')"></span>';
+    }
+    $('c-cloth').innerHTML = h;
+    var civ = null, cls = null;
+    for (i = 0; i < D.CIVS.length; i++) { if (D.CIVS[i].id === cc.civ) { civ = D.CIVS[i]; } }
+    for (i = 0; i < D.CLASSES.length; i++) { if (D.CLASSES[i].id === cc.cls) { cls = D.CLASSES[i]; } }
+    $('c-desc').innerHTML = '<b>' + esc(cls.name) + ':</b> ' + esc(cls.desc) + '<br><i>' + esc(civ.note) + ' Atribuição fictícia, sem pretensão de fronteiras históricas.</i>';
+    S.portrait($('create-portrait'), { civ: cc.civ, skin: cc.skin, cloth: cc.cloth });
+    showScreen('create');
+  }
+
+  function enterPlay() {
+    G.demo = false;
+    showScreen('play');
+    S.portrait($('portrait'), G.state);
+    $('h-name').textContent = G.state.name;
+    resize();
+    hudDirty = true;
+    lastQuestHtml = ''; lastHotHtml = '';
+    updateHud(true);
+    if (window.innerHeight > window.innerWidth) { $('rotate-hint').classList.remove('hidden'); } else { $('rotate-hint').classList.add('hidden'); }
+  }
+
+  function backToTitle() {
+    if (G.running) { G.save(false); }
+    G.running = false; closeModal(); closeDialog();
+    G.startDemo();
+    showScreen('title');
+  }
+
+  /* ---------- HUD ---------- */
+  var lastQuestHtml = '', lastHotHtml = '', lastActKey = '';
+  function setBar(id, v, max) {
+    var pct = clamp(v / max * 100, 0, 100);
+    $('b-' + id).style.width = pct + '%';
+    var t = $('t-' + id); if (t) { t.textContent = Math.round(v); }
+  }
+  function updateHud(force) {
+    if (screenName !== 'play' || !G.state) { return; }
+    var st = G.state, p = st.player;
+    setBar('hp', p.hp, p.maxhp); setBar('food', p.food, 100); setBar('water', p.water, 100); setBar('energy', p.energy, 100);
+    $('b-xp').style.width = clamp(p.xp / D.xpNeeded(p.level) * 100, 0, 100) + '%';
+    $('h-lvl').textContent = 'Nv ' + p.level;
+    $('r-wood').textContent = st.inv.wood; $('r-stone').textContent = st.inv.stone;
+    var fdn = 0, fi; for (fi = 0; fi < D.FOODS.length; fi++) { fdn += st.inv[D.FOODS[fi]] || 0; }
+    $('r-food').textContent = fdn;
+    $('c-time').textContent = G.clockText(); $('c-day').textContent = st.day;
+
+    var qp = G.questProgress(), qh = '';
+    if (qp.quest && !st.quest.done) {
+      $('q-title').textContent = qp.quest.title;
+      for (var i = 0; i < qp.objs.length; i++) {
+        var o = qp.objs[i];
+        qh += '<li class="' + (o.done ? 'done' : '') + '">' + esc(o.t) + (o.target > 1 ? ' (' + o.cur + '/' + o.target + ')' : '') + '</li>';
+      }
+    } else {
+      if (qp.quest && qp.quest.id === 'q_abrigo') {
+        $('q-title').textContent = 'Capítulo I concluído';
+        qh = '<li class="done">Seu primeiro abrigo</li><li>Fale com a Anciã Yara para iniciar o Capítulo II.</li>';
+      } else {
+        $('q-title').textContent = 'Capítulo II concluído';
+        qh = '<li class="done">A primeira colheita</li><li>Os próximos capítulos chegarão nas próximas versões.</li>';
+      }
+    }
+    if (qh !== lastQuestHtml) { $('q-list').innerHTML = qh; lastQuestHtml = qh; }
+
+    var hh = '', hot = ['axe', 'pick', 'spear', 'berry', 'cooked', 'manioc', 'grilled'];
+    for (var j = 0; j < hot.length; j++) {
+      var id = hot[j], n = st.inv[id] || 0, tool = !!D.ITEMS[id].tool;
+      hh += '<div class="slot-h ' + (n > 0 ? 'owned' : 'empty') + '" data-act="hot" data-id="' + id + '"><img alt="" src="' + D.icon(D.ITEMS[id].icon) + '">' + (tool ? '' : '<span class="n">' + n + '</span>') + '</div>';
+    }
+    if (hh !== lastHotHtml) { $('hotbar').innerHTML = hh; lastHotHtml = hh; }
+
+    var tg = G.target, key = tg ? tg.label + tg.icon : '';
+    if (key !== lastActKey) {
+      lastActKey = key;
+      $('act-lbl').textContent = tg ? tg.label : 'Interagir';
+      $('act-ico').src = D.icon(tg ? tg.icon : 'hand');
+      T.setCls($('btn-act'), 'idle', !tg);
+    }
+    var b = G.build;
+    T.setCls($('buildbar'), 'hidden', !b);
+    T.setCls($('actions'), 'hidden', !!b);
+    if (b) {
+      var bi = $('build-info');
+      bi.textContent = b.valid ? b.def.name + ': local válido. Gire a câmera ou ande para mover.' : b.def.name + ': ' + b.why;
+      bi.className = b.valid ? 'ok' : 'bad';
+    }
+  }
+
+  /* ---------- minimapa ---------- */
+  var miniBase = null, miniSeed = null, miniT = 0;
+  function buildMiniBase() {
+    var n = Wd.HS * 2, cv = document.createElement('canvas');
+    cv.width = n; cv.height = n;
+    var c = cv.getContext('2d'), img = c.createImageData(n, n), x, z, k = 0;
+    for (z = 0; z < n; z++) {
+      for (x = 0; x < n; x++) {
+        var ter = Wd.terrainAt(x - Wd.HS + 0.5, z - Wd.HS + 0.5), col;
+        if (ter === Wd.TERRAIN.WATER) { col = [58, 130, 180]; } else if (ter === Wd.TERRAIN.SAND) { col = [210, 192, 140]; } else if (ter === Wd.TERRAIN.DIRT) { col = [140, 108, 74]; } else { col = [66, 120, 58]; }
+        img.data[k++] = col[0]; img.data[k++] = col[1]; img.data[k++] = col[2]; img.data[k++] = 255;
+      }
+    }
+    c.putImageData(img, 0, 0);
+    miniBase = cv; miniSeed = G.world.seed;
+  }
+  function drawMinimap() {
+    var cv = $('minimap'), c = cv.getContext('2d'), w = cv.width, h = cv.height;
+    if (!miniBase || miniSeed !== G.world.seed) { buildMiniBase(); }
+    var p = G.state.player, k = w / 64, i;
+    c.fillStyle = '#1a2a1a'; c.fillRect(0, 0, w, h);
+    c.drawImage(miniBase, w / 2 + (-Wd.HS - p.x) * k, h / 2 + (-Wd.HS - p.z) * k, Wd.HS * 2 * k, Wd.HS * 2 * k);
+    var ss = G.state.structs;
+    for (i = 0; i < ss.length; i++) {
+      c.fillStyle = ss[i].type === 'house' ? '#e8c25a' : (ss[i].type === 'fire' ? '#ff8a30' : (ss[i].type === 'farm' ? '#8fd45a' : (ss[i].type === 'fence' ? '#8a6a44' : '#e0e0e0')));
+      c.fillRect(w / 2 + (ss[i].x - p.x) * k - 3, h / 2 + (ss[i].z - p.z) * k - 3, 6, 6);
+    }
+    for (i = 0; i < G.npcs.length; i++) {
+      c.fillStyle = '#fff27a'; c.beginPath(); c.arc(w / 2 + (G.npcs[i].x - p.x) * k, h / 2 + (G.npcs[i].z - p.z) * k, 3, 0, 6.2832); c.fill();
+    }
+    for (i = 0; i < G.animals.length; i++) {
+      var a = G.animals[i];
+      if (a.dead || a.kind !== 'jaguar') { continue; }
+      var dx = a.x - p.x, dz = a.z - p.z;
+      if (dx * dx + dz * dz < 900) { c.fillStyle = '#ff4a4a'; c.beginPath(); c.arc(w / 2 + dx * k, h / 2 + dz * k, 3, 0, 6.2832); c.fill(); }
+    }
+    /* jogador (seta apontando para onde a camera olha: para cima) */
+    c.save(); c.translate(w / 2, h / 2); c.rotate(Math.PI - G.cam.yaw + 0); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(0, -7); c.lineTo(5, 6); c.lineTo(0, 3); c.lineTo(-5, 6); c.closePath(); c.fill(); c.stroke(); c.restore();
+  }
+
+  /* ---------- dialogos ---------- */
+  var HINTS = {
+    river: 'Siga o curso d\'água. Todo povo sábio constrói perto do rio, mas longe o bastante das cheias.',
+    wood: 'As árvores dão madeira. Com as mãos, é lento; um machado de pedra faz toda a diferença.',
+    stone: 'Pedras se encontram espalhadas e nas margens do rio. Uma picareta rende mais.',
+    tools: 'Abra a Mochila, vá em "Fabricar" e faça um machado e uma picareta.',
+    site: 'Use "Construir" e escolha a Moradia. Procure um terreno plano, sem árvores, longe da água.',
+    house: 'Aproxime-se da obra e use "Construir" várias vezes até as paredes e o telhado ficarem prontos.',
+    fire: 'Monte uma Fogueira em "Construir" e depois acenda-a.',
+    food: 'Colha frutas dos arbustos ou cace uma capivara. Carne assada na fogueira rende muito mais.',
+    rest: 'Quando a moradia estiver pronta, aproxime-se e escolha "Descansar".',
+    workshop: 'Em "Construir", escolha a Oficina. Ela libera a vara de pesca e a enxada.',
+    tools2: 'Perto da oficina, abra "Fabricar" e faça a vara de pesca e a enxada.',
+    farmbuilt: 'Em "Construir", escolha Área de cultivo e posicione num terreno livre.',
+    planted: 'Aproxime-se da área de cultivo e use "Plantar". Sementes saem dos arbustos de frutas.',
+    harvest: 'A mandioca leva cerca de 3 minutos para crescer; dormir na moradia acelera. Depois, use "Colher".',
+    fish: 'Com a vara, pare à beira do rio. Se estiver com sede você bebe; com a sede saciada, aparece "Pescar".',
+    storage: 'Em "Construir", escolha o Depósito.',
+    stored: 'Aproxime-se do depósito e use "Guardar tudo".'
+  };
+  function npcDialog(n) {
+    var st = G.state, qp = G.questProgress(), text = '', btns = [], i;
+    if (n.id === 'yara') {
+      if (!st.flags.metYara) {
+        text = 'Bem-vindo(a), ' + st.name + '. A floresta dá tudo a quem sabe pedir com respeito e trabalhar com as mãos. Antes que a noite caia, você precisa de um abrigo, de fogo e de alimento. Reúna madeira e pedra, fabrique ferramentas e erga sua moradia. Estarei por aqui se precisar de conselho.';
+        btns.push({ t: 'Aceitar a missão', fn: function () { st.flags.metYara = true; G.addXp(5); toast('Missão iniciada: Seu primeiro abrigo.'); } });
+      } else if (st.quest.id === 'q_abrigo' && st.quest.done) {
+        text = 'Você ergueu seu abrigo e domou o fogo. Uma comunidade nasce quando alguém decide ficar, e ela precisa de comida, ferramentas e estoque. Quer aprender a plantar, pescar e guardar o que colhe?';
+        btns.push({ t: 'Iniciar Capítulo II', fn: function () { G.startQuest2(); } });
+      } else if (st.quest.done) {
+        text = 'A aldeia tem comida e estoque. Foi uma bela colheita, ' + st.name + '. Em breve, outros virão.';
+      } else {
+        for (i = 0; i < qp.objs.length; i++) { if (!qp.objs[i].done) { text = HINTS[qp.quest.objectives[i].key]; break; } }
+        text = 'Ainda falta algo, ' + st.name + '. ' + text;
+      }
+    } else if (n.id === 'jaci') {
+      text = 'O rio traz água limpa: beba sempre que passar por ele. As capivaras vivem nas margens, mas fogem de quem se aproxima de repente.';
+    } else {
+      text = 'Cuidado com as onças, principalmente ao anoitecer. Uma lança ajuda, e carne assada na fogueira dá muito mais força que carne crua.';
+    }
+    btns.push({ t: 'Entendi', fn: function () {} });
+    openDialog(n.name, text, btns);
+  }
+  function storageText(s) {
+    var k, h = '', n = 0;
+    for (k in s.inv) { if (s.inv.hasOwnProperty(k) && s.inv[k] > 0) { h += (n ? ', ' : '') + D.ITEMS[k].name + ' ' + s.inv[k]; n++; } }
+    return n ? 'Guardado: ' + h + '.' : 'O depósito está vazio.';
+  }
+  function storageDialog(s) {
+    openDialog('Depósito', storageText(s) + ' Ferramentas ficam sempre com você.', [
+      { t: 'Guardar tudo', fn: function () {
+        var seq = questDlgSeq, n = G.storeAll(s);
+        toast(n ? 'Guardado: ' + n + ' itens.' : 'Você não tem nada para guardar.');
+        /* se a missao foi concluida agora, o aviso de recompensa tem prioridade sobre o deposito */
+        if (questDlgSeq === seq) { storageDialog(s); }
+      } },
+      { t: 'Retirar tudo', fn: function () { var n = G.takeAll(s); toast(n ? 'Retirado: ' + n + ' itens.' : 'O depósito está vazio.'); storageDialog(s); } },
+      { t: 'Fechar', fn: function () {} }
+    ]);
+  }
+  function openDialog(name, text, btns) {
+    dialogOpen = true; dialogActions = btns;
+    $('d-name').textContent = name; $('d-text').textContent = text;
+    var h = '';
+    for (var i = 0; i < btns.length; i++) { h += '<button class="btn' + (i === 0 && btns.length > 1 ? ' gold' : '') + '" data-act="d" data-i="' + i + '">' + btns[i].t + '</button>'; }
+    $('d-btns').innerHTML = h;
+    $('dialog').classList.remove('hidden');
+    G.input.ix = 0; G.input.iy = 0;
+  }
+  function closeDialog() { dialogOpen = false; $('dialog').classList.add('hidden'); }
+
+  /* ---------- modal ---------- */
+  var TABS = [['inv', 'Inventário'], ['craft', 'Fabricar'], ['build', 'Construir'], ['profile', 'Perfil'], ['skills', 'Habilidades'], ['journal', 'Diário'], ['settings', 'Ajustes'], ['diag', 'Diagnóstico']];
+  function openModal(tab) {
+    modalOpen = true; modalTab = tab || 'inv';
+    G.input.ix = 0; G.input.iy = 0; G.input.interact = false; G.input.attack = false;
+    $('modal').classList.remove('hidden');
+    renderModal();
+  }
+  function closeModal() { modalOpen = false; $('modal').classList.add('hidden'); stopTouchTest(); }
+  function costHtml(cost) {
+    var h = '', first = true;
+    for (var k in cost) {
+      if (cost.hasOwnProperty(k)) {
+        var ok = G.state ? G.state.inv[k] >= cost[k] : false;
+        h += (first ? '' : ' · ') + '<span class="' + (ok ? 'ok' : 'no') + '">' + D.ITEMS[k].name + ' ' + (G.state ? G.state.inv[k] : 0) + '/' + cost[k] + '</span>';
+        first = false;
+      }
+    }
+    return '<span class="cost">' + h + '</span>';
+  }
+  function renderModal() {
+    var playing = screenName === 'play' && G.state && G.running;
+    var tabs = '', i, body = '';
+    for (i = 0; i < TABS.length; i++) {
+      if (!playing && TABS[i][0] !== 'settings' && TABS[i][0] !== 'diag') { continue; }
+      tabs += '<button class="tab' + (TABS[i][0] === modalTab ? ' sel' : '') + '" data-act="tab" data-id="' + TABS[i][0] + '">' + TABS[i][1] + '</button>';
+    }
+    $('tabs').innerHTML = tabs;
+    var st = G.state;
+    if (modalTab === 'inv' && playing) {
+      body = '<div class="inv-grid">';
+      var order = D.RESOURCE_ORDER.concat(D.TOOL_ORDER);
+      for (i = 0; i < order.length; i++) {
+        var id = order[i], it = D.ITEMS[id], n = st.inv[id] || 0, tool = !!it.tool;
+        if (tool && n === 0) { continue; }
+        body += '<div class="it"><img alt="" src="' + D.icon(it.icon) + '"><b>' + it.name + (tool ? '' : ' × ' + n) + '</b><small>' + it.desc + '</small>';
+        if (!tool && it.food !== undefined && n > 0) { body += '<button class="btn" data-act="use" data-id="' + id + '">Consumir</button>'; }
+        if (tool) { body += '<small class="good">Equipada automaticamente</small>'; }
+        body += '</div>';
+      }
+      body += '</div><div class="note">Dica: a água se bebe diretamente no rio. Carne crua rende pouco: asse-a numa fogueira acesa.</div>';
+    } else if (modalTab === 'craft' && playing) {
+      body = '<div class="note">Ferramentas básicas podem ser feitas em qualquer lugar. Vara de pesca e enxada exigem uma oficina pronta por perto.</div>';
+      for (i = 0; i < D.RECIPES.length; i++) {
+        var rc = D.RECIPES[i], owned = st.inv[rc.id] > 0, can = G.canAfford(rc.cost) && (!rc.needs || !!G.nearStruct(rc.needs, 7));
+        body += '<div class="list-row">' + D.iconImg(D.ITEMS[rc.id].icon) + '<div class="tx"><b>' + D.ITEMS[rc.id].name + '</b><div>' + rc.text + '</div>' + costHtml(rc.cost) + '</div>' +
+          (owned ? '<span class="good">Fabricado</span>' : '<button class="btn ' + (can ? 'gold' : 'off') + '" data-act="craft" data-id="' + rc.id + '">Fabricar</button>') + '</div>';
+      }
+    } else if (modalTab === 'build' && playing) {
+      body = '<div class="note">Escolha a construção e posicione-a no terreno com pré-visualização. Verde = válido, vermelho = inválido.</div>';
+      for (i = 0; i < D.BUILDS.length; i++) {
+        var bd = D.BUILDS[i];
+        body += '<div class="list-row">' + D.iconImg(G.buildUnlocked(bd) ? bd.icon : 'lock') + '<div class="tx"><b>' + bd.name + '</b><div>' + bd.desc + '</div>' + (bd.cost ? costHtml(bd.cost) : '') + '</div>' +
+          (!G.buildUnlocked(bd) ? '<span class="note">Conclua o Capítulo I</span>' : '<button class="btn ' + (G.canAfford(bd.cost) ? 'gold' : 'off') + '" data-act="build" data-id="' + bd.id + '">Posicionar</button>') + '</div>';
+      }
+    } else if (modalTab === 'profile' && playing) {
+      var civ = null, cls = null;
+      for (i = 0; i < D.CIVS.length; i++) { if (D.CIVS[i].id === st.civ) { civ = D.CIVS[i]; } }
+      for (i = 0; i < D.CLASSES.length; i++) { if (D.CLASSES[i].id === st.cls) { cls = D.CLASSES[i]; } }
+      var p = st.player;
+      body = '<div class="sec">' + esc(st.name) + '</div><div>' + civ.name + ' · ' + cls.name + ' · Nível ' + p.level + '</div>' +
+        '<div class="note">Experiência: ' + p.xp + ' / ' + D.xpNeeded(p.level) + ' · Vida máxima: ' + p.maxhp + ' · Reputação: ' + p.rep + ' · Prestígio: ' + p.prestige + '</div><div class="sec">Atributos</div>';
+      for (var a in D.ATTR_NAMES) { if (D.ATTR_NAMES.hasOwnProperty(a)) { body += '<div class="attr">' + D.ATTR_NAMES[a] + '<span class="v">' + st.attrs[a] + '</span></div>'; } }
+      body += '<div class="sec">Estatísticas</div><div class="note">Passos: ' + Math.round(st.stats.steps) + ' · Animais abatidos: ' + st.stats.kills + ' · Tempo de jogo: ' + Math.round(st.playtime / 60) + ' min</div>';
+    } else if (modalTab === 'skills' && playing) {
+      body = '<div class="sec">Pontos disponíveis: <span class="' + (st.player.sp > 0 ? 'good' : '') + '">' + (st.player.sp || 0) + '</span></div><div class="note">Você ganha 1 ponto a cada nível. Cada habilidade vai até o nível ' + D.SKILL_MAX + '.</div>';
+      for (i = 0; i < D.SKILLS.length; i++) {
+        var sd = D.SKILLS[i], rk = G.skill(sd.id), dots = '';
+        for (var di = 0; di < D.SKILL_MAX; di++) { dots += di < rk ? '●' : '○'; }
+        body += '<div class="list-row">' + D.iconImg(sd.icon) + '<div class="tx"><b>' + sd.name + ' <span class="good">' + dots + '</span></b><div>' + sd.desc + '</div></div>' +
+          (rk >= D.SKILL_MAX ? '<span class="good">Máximo</span>' : '<button class="btn ' + (st.player.sp > 0 ? 'gold' : 'off') + '" data-act="skill" data-id="' + sd.id + '">Aprender</button>') + '</div>';
+      }
+    } else if (modalTab === 'journal' && playing) {
+      var qp = G.questProgress(), q = qp.quest;
+      body = '<div class="sec">' + q.chapter + '</div><b>' + q.title + '</b> <span class="note">(' + q.cat + ' · solicitante: ' + q.giver + ' · local: ' + q.place + ')</span><div class="note">' + q.desc + '</div>';
+      body += '<ul style="list-style:none;padding:0;margin:.4rem 0">';
+      for (i = 0; i < qp.objs.length; i++) {
+        var o = qp.objs[i];
+        body += '<li style="margin:.25rem 0;' + (o.done ? 'color:#8fbf7f' : '') + '">' + (o.done ? '✓ ' : '○ ') + esc(o.t) + (o.target > 1 ? ' (' + o.cur + '/' + o.target + ')' : '') + '</li>';
+      }
+      body += '</ul><div class="note">Recompensa: ' + q.reward.xp + ' XP e itens. ' + q.reward.text + '</div>';
+      body += '<div class="sec">Campanha principal</div>';
+      for (i = 0; i < D.CHAPTERS.length; i++) {
+        body += '<div class="note" style="' + (D.CHAPTERS[i].ready ? 'color:#ffe9a8' : '') + '">Capítulo ' + D.CHAPTERS[i].n + ' — ' + D.CHAPTERS[i].name + (D.CHAPTERS[i].ready ? ((i === 0 && (st.quest.done || st.quest.id !== 'q_abrigo')) || (i === 1 && st.quest.done && st.quest.id === 'q_colheita') ? ' (concluído)' : (i === 1 && st.quest.id === 'q_abrigo' ? ' (disponível após o Capítulo I)' : ' (em andamento)')) : ' (em breve)') + '</div>';
+      }
+    } else if (modalTab === 'settings') {
+      body = '<div class="sec">Qualidade gráfica</div><div class="seg">';
+      for (var qk in S.QUALITY) { if (S.QUALITY.hasOwnProperty(qk)) { body += '<button class="btn' + (settings.quality === qk ? ' sel' : '') + '" data-act="quality" data-id="' + qk + '">' + S.QUALITY[qk].name + '</button>'; } }
+      body += '</div><div class="note">Legado: para iPad/iPhone antigos. Equilibrado: celulares e tablets atuais. Avançado: computadores.</div>';
+      body += '<div class="sec">Exibição</div><div class="seg"><button class="btn" data-act="fps">' + (settings.fps ? 'Ocultar' : 'Mostrar') + ' FPS</button><button class="btn" data-act="fullscreen">Tela cheia</button></div>';
+      body += '<div class="note">No iPhone/iPad, use Compartilhar → "Adicionar à Tela de Início" para abrir em tela cheia.</div>';
+      if (playing) {
+        body += '<div class="sec">Salvamento</div><div class="seg"><button class="btn gold" data-act="savenow">Salvar agora</button><button class="btn" data-act="export">Exportar backup</button><button class="btn" data-act="menu">Menu principal</button></div>';
+        body += '<div class="note">Salvamento automático a cada 25 s e ao concluir etapas. ' + (T.store.ok ? '' : '<span class="bad">Armazenamento local indisponível neste navegador: use Exportar backup.</span>') + '</div>';
+      }
+      body += '<div class="sec">Importar backup</div><textarea class="bk" id="import-text" placeholder="Cole aqui o texto do backup"></textarea><div class="seg">Importar para o espaço: <button class="btn" data-act="import" data-i="1">1</button><button class="btn" data-act="import" data-i="2">2</button><button class="btn" data-act="import" data-i="3">3</button></div>';
+      body += '<div class="sec">Controles</div><div class="note">Toque: joystick à esquerda, arraste a tela para girar a câmera, pinça para zoom. Teclado: WASD andar, Shift correr, E interagir, F ou Espaço atacar, B construir, I inventário, C fabricar, J diário, setas giram a câmera, Esc menu.</div>';
+    } else if (modalTab === 'diag') {
+      body = diagHtml();
+    }
+    $('modal-body').innerHTML = body;
+    $('modal-body').scrollTop = 0;
+    if (modalTab === 'diag') { startTouchTest(); }
+  }
+
+  function yesno(v) { return v ? '<span class="good">sim</span>' : '<span class="bad">não</span>'; }
+  function diagHtml() {
+    var c = T.caps, rows = [
+      ['Versão do jogo', T.VERSION],
+      ['Navegador', esc(c.ua.length > 90 ? c.ua.substring(0, 90) + '…' : c.ua)],
+      ['iOS (versão)', c.ios ? c.iosVersion : 'não é iOS'],
+      ['Canvas 2D (usado pelo jogo)', yesno(c.canvas2d)],
+      ['WebGL 1', yesno(c.webgl1)], ['WebGL 2', yesno(c.webgl2)],
+      ['Eventos de toque', yesno(c.touch)], ['Armazenamento local (salvar)', yesno(c.localStorage)],
+      ['Módulos ES', yesno(c.esModules)], ['Service Worker', yesno(c.serviceWorker)],
+      ['Telegram Mini App', yesno(!!T.tg)],
+      ['Perfil gráfico', S.q.name], ['Resolução interna', R.W + ' × ' + R.H], ['FPS médio', Math.round(fpsAvg)],
+      ['Faces desenhadas/quadro', R.stats.faces], ['Modo legado sugerido', yesno(c.legacy)]
+    ], h = '<table class="diag">', i;
+    for (i = 0; i < rows.length; i++) { h += '<tr><td>' + rows[i][0] + '</td><td>' + rows[i][1] + '</td></tr>'; }
+    h += '</table>';
+    h += '<div class="sec">Teste de toque</div><div class="note">Toque em cada quadrado: ele fica verde se o botão funciona neste aparelho.</div><div class="touchgrid" id="tgrid">';
+    for (i = 1; i <= 8; i++) { h += '<span class="tg" data-n="' + i + '">' + i + '</span>'; }
+    h += '</div>';
+    h += '<div class="sec">Erros registrados</div><div class="note">' + (T.errors.length ? esc(T.errors.join(' | ')) : 'Nenhum erro registrado.') + '</div>';
+    h += '<div class="note">Compatibilidade com iOS 10 só pode ser declarada após teste no aparelho real.</div>';
+    return h;
+  }
+  function startTouchTest() {
+    var g = $('tgrid'); if (!g) { return; }
+    var els = g.getElementsByTagName('span');
+    for (var i = 0; i < els.length; i++) {
+      (function (el) {
+        function hit(e) { if (e && e.cancelable) { e.preventDefault(); } el.classList.add('hit'); }
+        el.addEventListener('touchstart', hit, nopass());
+        el.addEventListener('mousedown', hit, false);
+      })(els[i]);
+    }
+  }
+  function stopTouchTest() { /* os elementos sao descartados junto com o modal */ }
+
+  function modalAction(act, el) {
+    var id = el.getAttribute('data-id'), i = parseInt(el.getAttribute('data-i') || '0', 10);
+    switch (act) {
+      case 'tab': modalTab = id; renderModal(); break;
+      case 'use': G.useItem(id); renderModal(); break;
+      case 'craft': G.craft(id); renderModal(); break;
+      case 'skill': G.learnSkill(id); renderModal(); break;
+      case 'build': closeModal(); G.startBuild(id); hudDirty = true; break;
+      case 'quality': applyQuality(id); renderModal(); break;
+      case 'fps': settings.fps = !settings.fps; saveSettings(); T.setCls($('fps'), 'hidden', !settings.fps); renderModal(); break;
+      case 'fullscreen': goFullscreen(); break;
+      case 'savenow': G.save(true); break;
+      case 'export':
+        renderModal();
+        $('modal-body').innerHTML += '<div class="sec">Backup (copie e guarde este texto)</div><textarea class="bk" id="export-text" readonly></textarea>';
+        $('export-text').value = G.exportSave(); $('export-text').focus(); $('export-text').select();
+        break;
+      case 'import':
+        var txt = $('import-text').value;
+        var err = G.importSave(txt, i);
+        toast(err ? err : 'Backup importado no espaço ' + i + '. Use Continuar para jogar.');
+        break;
+      case 'menu': closeModal(); backToTitle(); break;
+    }
+  }
+  function goFullscreen() {
+    var el = document.documentElement;
+    var f = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+    if (f) { try { f.call(el); } catch (e) { toast('Tela cheia indisponível.'); } }
+    else { toast('Este navegador não oferece tela cheia. Use "Adicionar à Tela de Início".'); }
+  }
+
+  /* ---------- entrada: teclado ---------- */
+  var keys = {}, joyActive = false;
+  function typing(e) { var t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'); }
+  function playing() { return screenName === 'play' && G.running; }
+  function bindKeyboard() {
+    document.addEventListener('keydown', function (e) {
+      if (typing(e)) { return; }
+      var k = e.keyCode; keys[k] = true;
+      if (k === 27) {
+        if (dialogOpen) { closeDialog(); } else if (modalOpen) { closeModal(); } else if (playing() && G.build) { G.cancelBuild(); } else if (playing()) { openModal('settings'); }
+        return;
+      }
+      if (!playing() || modalOpen || dialogOpen) { return; }
+      if (k === 69) { G.input.interact = true; G.interact(!!e.repeat); }
+      if (k === 70 || k === 32) { G.input.attack = true; G.attack(); e.preventDefault(); }
+      if (k === 16) { G.input.run = true; }
+      if (k === 66) { openModal('build'); }
+      if (k === 73) { openModal('inv'); }
+      if (k === 67) { openModal('craft'); }
+      if (k === 74) { openModal('journal'); }
+      if (k === 82) { G.rotateBuild(); }
+      if (k === 13 && G.build) { G.confirmBuild(); }
+      if (k >= 37 && k <= 40) { e.preventDefault(); }
+    }, false);
+    document.addEventListener('keyup', function (e) {
+      var k = e.keyCode; keys[k] = false;
+      if (k === 69) { G.input.interact = false; }
+      if (k === 70 || k === 32) { G.input.attack = false; }
+      if (k === 16) { G.input.run = runToggle; }
+    }, false);
+  }
+  var runToggle = false;
+  function pollKeys(dt) {
+    if (!playing()) { return; }
+    if (!joyActive) {
+      var ix = (keys[68] ? 1 : 0) - (keys[65] ? 1 : 0), iy = (keys[87] ? 1 : 0) - (keys[83] ? 1 : 0);
+      G.input.ix = ix; G.input.iy = iy;
+    }
+    var cam = G.cam;
+    if (keys[37]) { cam.yaw += dt * 1.9; }
+    if (keys[39]) { cam.yaw -= dt * 1.9; }
+    if (keys[38]) { cam.pitch = clamp(cam.pitch - dt * 1.0, 0.25, 1.2); }
+    if (keys[40]) { cam.pitch = clamp(cam.pitch + dt * 1.0, 0.25, 1.2); }
+  }
+
+  /* ---------- entrada: joystick ---------- */
+  function bindJoystick() {
+    var joy = $('joy'), knob = $('joy-knob'), tid = null, rad = 1;
+    function setVec(cx, cy) {
+      var r = joy.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
+      rad = r.width / 2;
+      var dx = cx - mx, dy = cy - my, d = Math.sqrt(dx * dx + dy * dy), max = rad * 0.8;
+      if (d > max) { dx = dx / d * max; dy = dy / d * max; }
+      knob.style.webkitTransform = knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      G.input.ix = dx / max; G.input.iy = -dy / max;
+    }
+    function reset() {
+      tid = null; joyActive = false; G.input.ix = 0; G.input.iy = 0;
+      knob.style.webkitTransform = knob.style.transform = 'translate(0,0)';
+    }
+    joy.addEventListener('touchstart', function (e) {
+      e.preventDefault();
+      if (tid !== null) { return; }
+      var t = e.changedTouches[0]; tid = t.identifier; joyActive = true; setVec(t.clientX, t.clientY);
+    }, nopass());
+    joy.addEventListener('touchmove', function (e) {
+      e.preventDefault();
+      for (var i = 0; i < e.changedTouches.length; i++) { if (e.changedTouches[i].identifier === tid) { setVec(e.changedTouches[i].clientX, e.changedTouches[i].clientY); } }
+    }, nopass());
+    function end(e) {
+      e.preventDefault();
+      for (var i = 0; i < e.changedTouches.length; i++) { if (e.changedTouches[i].identifier === tid) { reset(); } }
+    }
+    joy.addEventListener('touchend', end, nopass());
+    joy.addEventListener('touchcancel', end, nopass());
+    var md = false;
+    joy.addEventListener('mousedown', function (e) { md = true; joyActive = true; setVec(e.clientX, e.clientY); e.preventDefault(); }, false);
+    document.addEventListener('mousemove', function (e) { if (md) { setVec(e.clientX, e.clientY); } }, false);
+    document.addEventListener('mouseup', function () { if (md) { md = false; reset(); } }, false);
+  }
+
+  /* ---------- entrada: camera (arrastar / pinca / roda) ---------- */
+  function bindCamera() {
+    var cv = $('view'), touches = {}, count = 0, pinch0 = 0, dist0 = 9, mouseDown = false, lx = 0, ly = 0;
+    function rot(dx, dy) {
+      G.cam.yaw -= dx * 0.0085;
+      G.cam.pitch = clamp(G.cam.pitch + dy * 0.005, 0.25, 1.2);
+    }
+    cv.addEventListener('touchstart', function (e) {
+      e.preventDefault();
+      for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches[i]; touches[t.identifier] = { x: t.clientX, y: t.clientY }; count++; }
+      if (count >= 2) {
+        var ids = [], k; for (k in touches) { if (touches.hasOwnProperty(k)) { ids.push(k); } }
+        pinch0 = Math.sqrt(Math.pow(touches[ids[0]].x - touches[ids[1]].x, 2) + Math.pow(touches[ids[0]].y - touches[ids[1]].y, 2)); dist0 = G.cam.dist;
+      }
+    }, nopass());
+    cv.addEventListener('touchmove', function (e) {
+      e.preventDefault();
+      if (!playing() || modalOpen) { return; }
+      var ids = [], k;
+      for (k in touches) { if (touches.hasOwnProperty(k)) { ids.push(k); } }
+      if (ids.length >= 2) {
+        for (var j = 0; j < e.changedTouches.length; j++) { var tt = e.changedTouches[j]; if (touches[tt.identifier]) { touches[tt.identifier].x = tt.clientX; touches[tt.identifier].y = tt.clientY; } }
+        var d = Math.sqrt(Math.pow(touches[ids[0]].x - touches[ids[1]].x, 2) + Math.pow(touches[ids[0]].y - touches[ids[1]].y, 2));
+        if (pinch0 > 10) { G.cam.dist = clamp(dist0 * pinch0 / Math.max(10, d), 5, 16); }
+      } else {
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          var t = e.changedTouches[i], o = touches[t.identifier];
+          if (o) { rot(t.clientX - o.x, t.clientY - o.y); o.x = t.clientX; o.y = t.clientY; }
+        }
+      }
+    }, nopass());
+    function end(e) {
+      e.preventDefault();
+      for (var i = 0; i < e.changedTouches.length; i++) { var id = e.changedTouches[i].identifier; if (touches[id]) { delete touches[id]; count--; } }
+      if (count < 0) { count = 0; }
+    }
+    cv.addEventListener('touchend', end, nopass());
+    cv.addEventListener('touchcancel', end, nopass());
+    cv.addEventListener('mousedown', function (e) { mouseDown = true; lx = e.clientX; ly = e.clientY; }, false);
+    document.addEventListener('mousemove', function (e) { if (mouseDown && playing() && !modalOpen) { rot(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; } }, false);
+    document.addEventListener('mouseup', function () { mouseDown = false; }, false);
+    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); }, false);
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); if (playing()) { G.cam.dist = clamp(G.cam.dist + (e.deltaY > 0 ? 0.8 : -0.8), 5, 16); } }, false);
+  }
+
+  /* ---------- ligacao de botoes ---------- */
+  function bindButtons() {
+    click($('m-new'), function () { openSlots('new'); });
+    click($('m-continue'), function () { openSlots('load'); });
+    click($('m-settings'), function () { openModal('settings'); });
+    click($('m-diag'), function () { openModal('diag'); });
+    click($('slots-back'), function () { showScreen('title'); });
+    click($('create-back'), function () { openSlots('new'); });
+    delegate($('slots-list'), function (act, el) {
+      var i = parseInt(el.getAttribute('data-i'), 10);
+      if (act === 'slot-new') {
+        if (G.slotInfo(i) && !window.confirm('Sobrescrever a campanha deste espaço? O progresso atual será perdido.')) { return; }
+        openCreate(i);
+      } else if (act === 'slot-load') {
+        if (G.loadGame(i)) { enterPlay(); toast('Campanha carregada.'); } else { toast('Não foi possível carregar este salvamento.'); }
+      } else if (act === 'slot-del') {
+        if (window.confirm('Excluir esta campanha definitivamente?')) { G.deleteSlot(i); openSlots('load'); }
+      }
+    });
+    delegate($('screen-create'), function (act, el) {
+      var id = el.getAttribute('data-id'), i = parseInt(el.getAttribute('data-i') || '0', 10);
+      if (act === 'civ') { cc.civ = id; } else if (act === 'cls') { cc.cls = id; } else if (act === 'skin') { cc.skin = i; } else if (act === 'cloth') { cc.cloth = i; }
+      openCreate(chosenSlot);
+    });
+    click($('create-go'), function () {
+      var name = $('c-name').value.replace(/^\s+|\s+$/g, '') || 'Viajante';
+      G.newGame(chosenSlot, { name: name, civ: cc.civ, cls: cc.cls, skin: cc.skin, cloth: cc.cloth });
+      enterPlay();
+      toast('Converse com a Anciã Yara para começar.');
+    });
+    delegate($('modal'), modalAction);
+    click($('modal-close'), closeModal);
+    delegate($('dialog'), function (act, el) {
+      var i = parseInt(el.getAttribute('data-i'), 10), b = dialogActions[i];
+      closeDialog();
+      if (b && b.fn) { b.fn(); }
+    });
+    delegate($('hotbar'), function (act, el) {
+      var id = el.getAttribute('data-id'), it = D.ITEMS[id];
+      if (it.tool) { toast(G.state.inv[id] > 0 ? it.name + ': equipado automaticamente ao usar.' : it.name + ': ainda não fabricado (Mochila → Fabricar).'); }
+      else if (G.state.inv[id] > 0) { G.useItem(id); } else { toast('Você não tem ' + it.name.toLowerCase() + '.'); }
+    });
+
+    /* botoes de acao */
+    press($('btn-act'), function () { G.input.interact = true; G.interact(); }, function () { G.input.interact = false; });
+    press($('btn-atk'), function () { G.input.attack = true; G.attack(); }, function () { G.input.attack = false; });
+    tap($('btn-run'), function () { runToggle = !runToggle; G.input.run = runToggle; T.setCls($('btn-run'), 'on', runToggle); });
+    tap($('btn-build'), function () { if (G.build) { return; } openModal('build'); });
+    tap($('btn-menu'), function () { openModal('inv'); });
+    tap($('b-gear'), function () { openModal('settings'); });
+    tap($('b-collapse'), function () { $('hud').classList.toggle('compact'); });
+    tap($('bb-ok'), function () { G.confirmBuild(); hudDirty = true; });
+    tap($('bb-rot'), function () { G.rotateBuild(); });
+    tap($('bb-cancel'), function () { G.cancelBuild(); hudDirty = true; });
+
+    /* icones */
+    $('run-ico').src = D.icon('run'); $('atk-ico').src = D.icon('sword'); $('build-ico').src = D.icon('hammer');
+    $('menu-ico').src = D.icon('bag'); $('act-ico').src = D.icon('hand');
+    $('bb-rot-ico').src = D.icon('rotate'); $('bb-ok-ico').src = D.icon('check'); $('bb-cancel-ico').src = D.icon('cross');
+    $('i-wood').innerHTML = D.iconImg('wood'); $('i-stone').innerHTML = D.iconImg('stone'); $('i-food').innerHTML = D.iconImg('meat');
+    $('b-gear').style.backgroundImage = 'url(' + D.icon('gear') + ')';
+    $('ver').textContent = T.VERSION;
+  }
+
+  /* ---------- redimensionamento ---------- */
+  function resize() {
+    cssW = window.innerWidth || document.documentElement.clientWidth;
+    cssH = window.innerHeight || document.documentElement.clientHeight;
+    var scale = S.q.scale * Math.min(T.caps.dpr, S.q.maxDpr) * S.scaleAdj;
+    if (S.q.id === 'legacy') { scale = S.q.scale * S.scaleAdj; }
+    R.resize(cssW, cssH, scale);
+    var fs = clamp(Math.min(cssW / 60, cssH / 34), 10, 17);
+    document.documentElement.style.fontSize = fs + 'px';
+    document.body.style.fontSize = fs + 'px';
+    var portrait = cssH > cssW;
+    T.setCls($('rotate-hint'), 'hidden', !(portrait && screenName === 'play'));
+  }
+
+  /* ---------- laco principal ---------- */
+  var lastT = 0, errShown = '', demoAngle = 0;
+  function frame() {
+    window.requestAnimationFrame(frame);
+    var now = window.performance.now();
+    var dt = (now - lastT) / 1000; lastT = now;
+    if (dt > 0.25) { dt = 0.25; }
+    if (dt <= 0) { return; }
+    try {
+      frameCount++;
+      fpsAvg += (1 / dt - fpsAvg) * 0.05;
+      if (G.state) {
+        var paused = modalOpen || dialogOpen || screenName !== 'play';
+        if (!paused && G.running) { pollKeys(dt); G.update(Math.min(dt, 0.05)); }
+        else if (screenName !== 'play') {
+          /* camera de vitrine na tela inicial */
+          demoAngle += dt * 0.08;
+          G.state.time = (G.state.time + dt * 3) % 1440;
+          G.cam.yaw = demoAngle; G.cam.pitch = 0.42; G.cam.dist = 13;
+          G.cam.x = Wd.START.x + 8; G.cam.z = Wd.START.z + 6;
+        }
+        S.draw(now / 1000);
+        miniT += dt;
+        if (screenName === 'play' && (hudDirty || miniT > 0.18)) {
+          updateHud(); hudDirty = false;
+          if (miniT > 0.18) { drawMinimap(); miniT = 0; }
+        }
+      }
+      if (settings.fps && frameCount % 15 === 0) { $('fps').textContent = Math.round(fpsAvg) + ' FPS · ' + R.W + 'x' + R.H + ' · ' + R.stats.faces + ' faces'; }
+      /* resolucao dinamica */
+      if (frameCount % 60 === 0 && now - lastScaleChange > 3000 && screenName !== 'title') {
+        if (fpsAvg < 24 && S.scaleAdj > 0.5) { S.scaleAdj = Math.max(0.5, S.scaleAdj - 0.1); lastScaleChange = now; resize(); }
+        else if (fpsAvg > 55 && S.scaleAdj < 1) { S.scaleAdj = Math.min(1, S.scaleAdj + 0.1); lastScaleChange = now; resize(); }
+      }
+    } catch (e) {
+      var msg = (e && e.message ? e.message : String(e)) + (e && e.stack ? ' @ ' + String(e.stack).split('\n')[0] : '');
+      if (msg !== errShown) { errShown = msg; T.showError(msg); }
+    }
+  }
+
+  /* ---------- ligacao com o jogo ---------- */
+  G.ui.toast = toast;
+  G.ui.refresh = function () { hudDirty = true; };
+  G.ui.dialog = function (npc) { npcDialog(npc); };
+  G.ui.storage = function (s) { storageDialog(s); };
+  G.ui.workshop = function () { openModal('craft'); };
+  G.ui.died = function () { toast('Você desmaiou e foi socorrido pela comunidade. Cuidado ao se afastar!'); hudDirty = true; };
+  G.ui.questDone = function (q) {
+    questDlgSeq++;
+    var rw = q.reward;
+    openDialog('Missão concluída: ' + q.title, 'Você ganhou ' + rw.xp + ' de experiência e recompensas. ' + rw.text, [{ t: 'Continuar', fn: function () {} }]);
+    hudDirty = true;
+  };
+
+  /* ---------- inicializacao ---------- */
+  function boot() {
+    loadSettings();
+    R.init($('view'));
+    S.setQuality(settings.quality);
+    G.startDemo();
+    bindButtons(); bindKeyboard(); bindJoystick(); bindCamera();
+    window.addEventListener('resize', resize, false);
+    window.addEventListener('orientationchange', function () { setTimeout(resize, 250); }, false);
+    document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, false);
+    document.addEventListener('touchmove', function (e) {
+      var t = e.target;
+      while (t && t !== document.body) {
+        if (t.id === 'modal-body' || t.id === 'tabs' || t.id === 'slots-list' || (t.className && String(t.className).indexOf('panel-big') >= 0) || t.tagName === 'TEXTAREA') { return; }
+        t = t.parentNode;
+      }
+      if (e.cancelable) { e.preventDefault(); }
+    }, nopass());
+    var save = function () { if (G.running) { G.save(false); } };
+    window.addEventListener('pagehide', save, false);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { save(); } }, false);
+    T.setCls($('fps'), 'hidden', !settings.fps);
+    resize();
+    showScreen('title');
+    $('loading').style.display = 'none';
+    lastT = window.performance.now();
+    window.requestAnimationFrame(frame);
+    if (!T.store.ok) { toast('Atenção: este navegador não permite salvar localmente. Use Exportar backup.'); }
+  }
+  U.boot = boot;
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot, false); } else { boot(); }
+})();

@@ -1,0 +1,54 @@
+# Checkpoint de avanço — TEX Origins
+
+**Versão:** 0.2.0-proto · **Avanço físico estimado: 31 %** · **Publicada (Vercel):** versão 0.1 + instalação PWA no ar e testada pelo usuário em celular e PC; a 0.2 ainda **não** foi publicada
+
+O cálculo usa os pesos da especificação e conta apenas o que está **implementado e testado**:
+
+| Etapa | Peso | Crédito | Concluído | Pendente |
+|---|---:|---:|---|---|
+| 01 Arquitetura, motor, compatibilidade | 8 | 5 | Arquitetura modular; renderizador 3D próprio (ES5); detecção de capacidades; diagnóstico; perfis gráficos; ES5 validado por parser | Teste em iPad real; renderizador WebGL opcional |
+| 02 Movimentação e câmera | 8 | 7 | Joystick, WASD, câmera orbital (arrastar/pinça/roda), colisões, caminhar/correr, água reduz velocidade | Validar em aparelho real |
+| 03 Cenários, personagens, animações | 8 | 3 | Floresta + rio, árvores/palmeiras/pedras/arbustos, humanoide articulado, 2 animais, dia/noite | Variedade, cachoeiras, arte conceitual (imagens não recebidas), mais modelos |
+| 04 Sobrevivência, coleta, inventário | 8 | 6 | Fome/sede/energia/vida, coleta, beber, caça, carne assada, **pesca (vara) e peixe assado**, sementes, inventário | Fibras, clima |
+| 05 Construção, fabricação, agricultura | 10 | 6 | Moradia por etapas, fogueira, **oficina, área de cultivo (plantar/crescer/colher, cresce ao dormir), depósito, cerca contínua**, 5 receitas (2 exigem oficina) | Delegar trabalhadores, irrigação, mais receitas |
+| 06 RPG, NPCs, missões | 10 | 5 | Criação de personagem, 8 classes, 10 atributos, nível/XP, 3 NPCs com rotina, **missões 1 e 2 (Capítulo II "A primeira colheita")**, diário, **árvore de habilidades (8 habilidades × 3 níveis, 1 ponto por nível)** | Missões dinâmicas, Capítulos III–VI, trabalhadores delegados |
+| 07–12 | 56 | 0 | — | Mapa do Brasil, exércitos, economia, diplomacia, dinastia, Telegram/multiplayer, publicação final |
+| **Total** | **100** | **31** | | |
+
+## Testes executados (Chromium 1243, Playwright, versão 0.2)
+- `skills.js`: 8/8 — pontos por nível, limite de 3 níveis, efeito real do Lenhador (+75% de dano no nível 3), migração de save antigo.
+- `chapter2.js`: 24/24 em 3 execuções — oficina, cultivo, pesca, assar peixe, depósito, cerca, missão 2, migração de save antigo.
+- `acceptance.js`: 18/18 em 3 execuções seguidas (critérios 1–14 + subetapas) — teclado/mouse reais.
+- `touch.js`: 12/12 em 2 execuções — eventos `touch` reais (CDP), 667×375.
+- `systems.js`: 14/14 em 2 execuções — NPCs, sobrevivência, água, combate, culinária, onça, desmaio, noite, diálogo, save corrompido, backup, perfis gráficos.
+- 0 erros de JavaScript em todas as execuções.
+
+## Problemas encontrados e corrigidos nesta etapa
+- Toque rápido na tecla E não interagia (flag apagado antes do quadro) → agora aciona direto.
+- Painel de missão sobrepunha a barra de XP.
+- Personagem "Vitrine" aparecia na tela inicial.
+- `classList.toggle` com 2º argumento (não confiável em iOS antigo) → função própria.
+- Segurar **Interagir** podia abrir o diálogo de um NPC que passasse perto no meio de uma obra → segurar agora só repete trabalho.
+- Arbustos/pedras sorteados na clareira inicial podiam impedir a moradia → clareira de 8,5 unidades garantida livre.
+- Estruturas têm prioridade sobre recursos vizinhos no botão Interagir.
+
+## Limitações conhecidas
+- Compatibilidade com iOS 10 **não comprovada**; desempenho em hardware antigo **não medido**.
+- Sem áudio. Sem multiplayer. Mundo é uma única região (160×160).
+- Ícones simples gerados por código; direção de arte ainda básica.
+- Capivaras fogem e onças perseguem, mas o balanceamento não foi ajustado com jogadores reais.
+
+## Novidades da 0.2
+- Capítulo II: após concluir o I, fale com a Anciã Yara ("Iniciar Capítulo II").
+- Pesca: com a vara e a sede saciada (≥70) o botão do rio vira "Pescar"; com sede, "Beber água".
+- Bug corrigido durante os testes: o aviso de missão concluída era coberto pelo diálogo do depósito.
+- Saves antigos migram sem perder nada (itens novos entram zerados).
+- Sem Service Worker (decisão por causa do iOS 10): não há modo offline.
+
+- Habilidades: Mochila → Habilidades. Efeitos em coleta, caça, pesca, cultivo, vida e corrida.
+
+## Próximas atividades
+1. Publicar a 0.2 na Vercel (e GitHub, quando o acesso for reconectado).
+2. Você testar no iPad/iPhone e enviar o "Diagnóstico do dispositivo".
+3. Ajustar desempenho/compatibilidade conforme o resultado real.
+4. Trabalhadores/NPCs delegados, Capítulo III; depois Etapa 07 (mapa do Brasil).

@@ -1,0 +1,925 @@
+/* TEX ORIGINS - game.js
+ * Logica do jogo: estado, sobrevivencia, coleta, fabricacao, construcao, missoes, combate, IA e salvamento.
+ * Nao toca no DOM; a interface se comunica por G.ui (callbacks) e G.input.
+ */
+(function () {
+  'use strict';
+  var T = window.TEX, Wd = T.World, D = T.Data;
+  var G = T.Game = {};
+  var clamp = T.clamp;
+  var SAVE_VERSION = 1;
+  var SLOT_KEY = 'texorigins_slot_';
+  var TERR = Wd.TERRAIN;
+
+  G.state = null; G.world = null;
+  G.npcs = []; G.animals = []; G.floaters = [];
+  G.act = null; G.build = null; G.target = null; G.fade = null;
+  G.running = false;
+  G.cam = { yaw: 0.5, pitch: 0.62, dist: 9.5, x: 0, z: 0 };
+  G.input = { ix: 0, iy: 0, run: false, interact: false, attack: false };
+  G.pAnim = { phase: 0, mv: 0 };
+  G.hurt = 0; G.bonk = 0;
+  G.ui = { toast: function () {}, dialog: function () {}, refresh: function () {}, questDone: function () {}, died: function () {} };
+  var autosaveT = 0, questT = 0;
+
+  /* ------------------------------------------------------------------ estado */
+  function defaultInv() {
+    var inv = {}, k;
+    for (k in D.ITEMS) { if (D.ITEMS.hasOwnProperty(k)) { inv[k] = 0; } }
+    return inv;
+  }
+  function newState(slot, o) {
+    var cls = null, i;
+    for (i = 0; i < D.CLASSES.length; i++) { if (D.CLASSES[i].id === o.cls) { cls = D.CLASSES[i]; } }
+    cls = cls || D.CLASSES[0];
+    var attrs = {}, k;
+    for (k in cls.attrs) { if (cls.attrs.hasOwnProperty(k)) { attrs[k] = cls.attrs[k]; } }
+    var civ = null;
+    for (i = 0; i < D.CIVS.length; i++) { if (D.CIVS[i].id === o.civ) { civ = D.CIVS[i]; } }
+    civ = civ || D.CIVS[0];
+    if (civ.id === 'guarani') { attrs.sobrevivencia++; }
+    if (civ.id === 'tupinamba') { attrs.construcao++; }
+    if (civ.id === 'pataxo') { attrs.carisma++; }
+    if (civ.id === 'munduruku') { attrs.resistencia++; }
+    var maxhp = 80 + attrs.resistencia * 4;
+    return {
+      v: SAVE_VERSION, slot: slot, name: (o.name || 'Viajante').substring(0, 18), civ: civ.id, cls: cls.id,
+      skin: o.skin | 0, cloth: o.cloth | 0, seed: 1337 + ((Math.random() * 9999) | 0),
+      created: Date.now(), savedAt: Date.now(), playtime: 0,
+      player: { x: Wd.START.x, z: Wd.START.z, yaw: 0.8, hp: maxhp, maxhp: maxhp, food: 80, water: 80, energy: 100, xp: 0, level: 1, rep: 0, prestige: 0, sp: 0 }, skills: {},
+      attrs: attrs, inv: defaultInv(),
+      time: 7 * 60, day: 1,
+      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0 },
+      quest: { id: 'q_abrigo', done: false },
+      res: {}, structs: [], flags: {}, nextStructId: 1
+    };
+  }
+
+  G.slotInfo = function (slot) {
+    var raw = T.store.get(SLOT_KEY + slot);
+    if (!raw) { return null; }
+    try {
+      var s = JSON.parse(raw);
+      return { slot: slot, name: s.name, level: s.player.level, day: s.day, civ: s.civ, cls: s.cls, savedAt: s.savedAt, playtime: s.playtime || 0 };
+    } catch (e) { return { slot: slot, name: '(salvamento danificado)', broken: true }; }
+  };
+
+  G.save = function (manual) {
+    var st = G.state;
+    if (!st || !G.running) { return false; }
+    st.savedAt = Date.now();
+    var json;
+    try { json = JSON.stringify(st); } catch (e) { T.showError('Falha ao serializar: ' + e.message); return false; }
+    var prev = T.store.get(SLOT_KEY + st.slot);
+    if (prev) { T.store.set(SLOT_KEY + st.slot + '_bak', prev); }
+    var ok = T.store.set(SLOT_KEY + st.slot, json);
+    if (manual) { G.ui.toast(ok ? 'Progresso salvo.' : 'Não foi possível gravar no armazenamento do navegador. Use Exportar backup.'); }
+    return ok;
+  };
+  G.exportSave = function () { return G.state ? JSON.stringify(G.state) : ''; };
+  G.importSave = function (text, slot) {
+    var s;
+    try { s = JSON.parse(text); } catch (e) { return 'Arquivo inválido (não é um backup do TEX Origins).'; }
+    if (!s || !s.player || !s.inv || s.v === undefined) { return 'Backup incompleto ou de outro jogo.'; }
+    if (s.v > SAVE_VERSION) { return 'Backup de uma versão mais nova do jogo.'; }
+    s.slot = slot;
+    T.store.set(SLOT_KEY + slot, JSON.stringify(s));
+    return '';
+  };
+  G.deleteSlot = function (slot) { T.store.del(SLOT_KEY + slot); T.store.del(SLOT_KEY + slot + '_bak'); };
+
+  function migrate(s) {
+    /* versionamento do formato de salvamento: futuras migracoes entram aqui */
+    if (!s.flags) { s.flags = {}; }
+    if (!s.nextStructId) { s.nextStructId = (s.structs ? s.structs.length : 0) + 1; }
+    if (!s.res) { s.res = {}; }
+    /* itens/estatisticas novos em saves antigos entram zerados (evita undefined < n) */
+    var di = defaultInv(), k;
+    if (!s.inv) { s.inv = {}; }
+    for (k in di) { if (di.hasOwnProperty(k) && typeof s.inv[k] !== 'number') { s.inv[k] = 0; } }
+    var ds = { workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0 };
+    if (!s.stats) { s.stats = {}; }
+    for (k in ds) { if (ds.hasOwnProperty(k) && typeof s.stats[k] !== 'number') { s.stats[k] = 0; } }
+    if (!s.skills) { s.skills = {}; }
+    if (typeof s.player.sp !== 'number') {
+      var spent = 0, sk;
+      for (sk in s.skills) { if (s.skills.hasOwnProperty(sk)) { spent += s.skills[sk]; } }
+      s.player.sp = Math.max(0, s.player.level - 1 - spent);
+    }
+    s.v = SAVE_VERSION;
+    return s;
+  }
+
+  G.newGame = function (slot, o) { start(newState(slot, o), true); };
+  /* mundo de vitrine para a tela inicial (nao salva nada) */
+  G.startDemo = function () {
+    var st = newState(0, { name: 'Vitrine', civ: 'guarani', cls: 'explorador', skin: 1, cloth: 0 });
+    st.seed = 1337; st.time = 8 * 60;
+    G.state = st; G.world = Wd.generate(1337); G.running = false; G.demo = true;
+    G.act = null; G.build = null; G.target = null; G.floaters = [];
+    spawnNpcs(); spawnAnimals();
+  };
+  G.loadGame = function (slot) {
+    var raw = T.store.get(SLOT_KEY + slot), s = null;
+    try { s = raw ? JSON.parse(raw) : null; } catch (e) { s = null; }
+    if (!s) {
+      var bak = T.store.get(SLOT_KEY + slot + '_bak');
+      try { s = bak ? JSON.parse(bak) : null; } catch (e2) { s = null; }
+      if (s) { G.ui.toast('Salvamento principal danificado: backup anterior recuperado.'); }
+    }
+    if (!s) { return false; }
+    start(migrate(s), false);
+    return true;
+  };
+
+  function start(st, fresh) {
+    G.state = st;
+    G.world = Wd.generate(st.seed);
+    var i;
+    for (i = 0; i < G.world.res.length; i++) {
+      var r = G.world.res[i], sv = st.res[r.id];
+      if (sv) { r.dead = true; r.t = sv.t; }
+    }
+    G.act = null; G.build = null; G.target = null; G.fade = null; G.floaters = [];
+    G.input.ix = 0; G.input.iy = 0;
+    G.cam.yaw = 0.5; G.cam.pitch = 0.62; G.cam.dist = 9.5;
+    G.cam.x = st.player.x; G.cam.z = st.player.z;
+    spawnNpcs(); spawnAnimals();
+    G.running = true;
+    autosaveT = 0; questT = 0;
+    if (fresh) { G.save(false); }
+    G.ui.refresh();
+  }
+
+  /* ------------------------------------------------------------------ NPCs e animais */
+  function spawnNpcs() {
+    G.npcs = [
+      { id: 'yara', name: 'Anciã Yara', role: 'Anciã da comunidade', x: -2.5, z: 0.5, hx: -2.5, hz: 0.5, pal: { skin: [150, 104, 72], cloth: [150, 70, 60], hair: [200, 200, 205] }, st: 'idle', t: 2, yaw: 2, phase: 0, mv: 0, act: 0 },
+      { id: 'jaci', name: 'Jaci', role: 'Pescadora', x: 8, z: 8, hx: 8, hz: 8, pal: { skin: [160, 112, 76], cloth: [52, 120, 150], hair: [26, 18, 14] }, st: 'idle', t: 1, yaw: 4, phase: 0, mv: 0, act: 0 },
+      { id: 'kaua', name: 'Kauã', role: 'Caçador', x: -12, z: 7, hx: -12, hz: 7, pal: { skin: [140, 96, 64], cloth: [60, 120, 70], hair: [20, 14, 10] }, st: 'idle', t: 3, yaw: 1, phase: 0, mv: 0, act: 0 }
+    ];
+  }
+  function randomSpot(minFromStart, nearRiver) {
+    for (var i = 0; i < 80; i++) {
+      var x, z;
+      if (nearRiver) {
+        z = (Math.random() * 2 - 1) * (Wd.HS - 6);
+        var side = Math.random() < 0.5 ? -1 : 1;
+        x = Wd.riverX(z) + side * (Wd.riverHalf(z) + 1.5 + Math.random() * 5);
+      } else {
+        x = (Math.random() * 2 - 1) * (Wd.HS - 6); z = (Math.random() * 2 - 1) * (Wd.HS - 6);
+      }
+      if (Math.abs(x) > Wd.HS - 5 || Math.abs(z) > Wd.HS - 5) { continue; }
+      if (Wd.terrainAt(x, z) === TERR.WATER) { continue; }
+      var dx = x - Wd.START.x, dz = z - Wd.START.z;
+      if (dx * dx + dz * dz < minFromStart * minFromStart) { continue; }
+      return { x: x, z: z };
+    }
+    return { x: 20, z: 30 };
+  }
+  function makeAnimal(kind) {
+    var p = kind === 'jaguar' ? randomSpot(38, false) : randomSpot(14, true);
+    var cap = kind === 'capybara';
+    return { kind: kind, x: p.x, z: p.z, yaw: Math.random() * 6.28, hp: cap ? 18 : 48, maxhp: cap ? 18 : 48, st: 'idle', t: Math.random() * 3, tx: p.x, tz: p.z, phase: 0, mv: 0, atk: 0, flash: 0, dead: false, respawn: 0, hostile: !cap, drop: cap ? 2 : 3, xp: cap ? 12 : 40 };
+  }
+  function spawnAnimals() {
+    G.animals = [];
+    var i;
+    for (i = 0; i < 10; i++) { G.animals.push(makeAnimal('capybara')); }
+    for (i = 0; i < 4; i++) { G.animals.push(makeAnimal('jaguar')); }
+  }
+
+  /* ------------------------------------------------------------------ utilidades */
+  G.res = function (id) { return G.world.res[id]; };
+  function hasTool(t) { return G.state.inv[t] > 0; }
+  function floater(x, y, z, text, color) {
+    G.floaters.push({ x: x, y: y, z: z, text: text, t: 0, c: color || '#fff' });
+    if (G.floaters.length > 14) { G.floaters.shift(); }
+  }
+  G.floater = floater;
+  function addItem(id, n, silent) {
+    var st = G.state;
+    st.inv[id] = (st.inv[id] || 0) + n;
+    if (!silent) { floater(st.player.x, 2.4, st.player.z, '+' + n + ' ' + D.ITEMS[id].name, '#ffe9a8'); }
+    G.ui.refresh();
+  }
+  G.addXp = function (n) {
+    var p = G.state.player;
+    p.xp += n;
+    var lv = false;
+    while (p.xp >= D.xpNeeded(p.level)) {
+      p.xp -= D.xpNeeded(p.level); p.level++; p.maxhp += 4; p.hp = Math.min(p.maxhp, p.hp + 20); p.sp = (p.sp || 0) + 1; lv = true;
+    }
+    if (lv) { G.ui.toast('Nível ' + p.level + '! Você ganhou 1 ponto de habilidade (Mochila → Habilidades).'); floater(p.x, 2.8, p.z, 'NÍVEL ' + p.level, '#ffd54a'); }
+    G.ui.refresh();
+  };
+  /* nivel (0-3) de uma habilidade */
+  function sk(id) { return (G.state.skills && G.state.skills[id]) || 0; }
+  G.skill = sk;
+  G.learnSkill = function (id) {
+    var st = G.state, p = st.player, def = null, i;
+    for (i = 0; i < D.SKILLS.length; i++) { if (D.SKILLS[i].id === id) { def = D.SKILLS[i]; } }
+    if (!def) { return false; }
+    if (!(p.sp > 0)) { G.ui.toast('Sem pontos de habilidade. Suba de nível para ganhar mais.'); return false; }
+    if (sk(id) >= D.SKILL_MAX) { G.ui.toast(def.name + ' já está no nível máximo.'); return false; }
+    st.skills[id] = sk(id) + 1; p.sp--;
+    if (id === 'resistente') { p.maxhp += 8; p.hp += 8; }
+    G.ui.toast(def.name + ' nível ' + st.skills[id] + '!');
+    G.save(false); G.ui.refresh();
+    return true;
+  };
+  function forward(yaw) { return { x: Math.sin(yaw), z: Math.cos(yaw) }; }
+
+  /* colisao: empurra o circulo (x,z,r) para fora dos obstaculos */
+  function pushOut(x, z, r, out) {
+    var it, i, o;
+    for (it = 0; it < 2; it++) {
+      var list = G.world.resGrid.query(x, z, r + 3);
+      for (i = 0; i < list.length; i++) {
+        o = list[i];
+        if (o.dead) { continue; }
+        var dx = x - o.x, dz = z - o.z, rr = o.r + r, d2 = dx * dx + dz * dz;
+        if (d2 < rr * rr) {
+          var d = Math.sqrt(d2) || 0.001;
+          x = o.x + dx / d * rr; z = o.z + dz / d * rr;
+        }
+      }
+      var ss = G.state.structs;
+      for (i = 0; i < ss.length; i++) {
+        var s = ss[i], sr = (D.COLL[s.type] || 0) + r;
+        if (sr <= r) { continue; }
+        var sx = x - s.x, sz = z - s.z, sd2 = sx * sx + sz * sz;
+        if (sd2 < sr * sr) { var sd = Math.sqrt(sd2) || 0.001; x = s.x + sx / sd * sr; z = s.z + sz / sd * sr; }
+      }
+    }
+    var lim = Wd.HS - 1.2;
+    out.x = clamp(x, -lim, lim); out.z = clamp(z, -lim, lim);
+  }
+  var tmp = { x: 0, z: 0 };
+
+  /* ------------------------------------------------------------------ hora/ambiente */
+  G.sunLevel = function () {
+    var tm = G.state.time / 1440;
+    return Math.sin((tm - 0.25) * Math.PI * 2);
+  };
+  G.isNight = function () { return G.sunLevel() < -0.05; };
+  G.clockText = function () {
+    var m = Math.floor(G.state.time), h = Math.floor(m / 60) % 24, mm = m % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm;
+  };
+
+  /* ------------------------------------------------------------------ missoes */
+  G.currentQuest = function () {
+    var id = G.state.quest.id;
+    for (var i = 0; i < D.QUESTS.length; i++) { if (D.QUESTS[i].id === id) { return D.QUESTS[i]; } }
+    return null;
+  };
+  G.questProgress = function () {
+    var q = G.currentQuest(), st = G.state, out = { quest: q, objs: [], all: true };
+    if (!q) { return out; }
+    for (var i = 0; i < q.objectives.length; i++) {
+      var o = q.objectives[i], cur = Math.min(o.target, st.stats[o.key] || 0);
+      var done = cur >= o.target;
+      if (!done) { out.all = false; }
+      out.objs.push({ t: o.t, cur: cur, target: o.target, done: done });
+    }
+    return out;
+  };
+  function checkQuest() {
+    var st = G.state;
+    st.stats.tools = (hasTool('axe') ? 1 : 0) + (hasTool('pick') ? 1 : 0);
+    st.stats.tools2 = (hasTool('rod') ? 1 : 0) + (hasTool('hoe') ? 1 : 0);
+    if (!st.stats.river && Wd.riverDist(st.player.x, st.player.z) < 5) {
+      st.stats.river = 1; G.ui.toast('Você chegou ao rio. A água é vida.'); G.addXp(10); G.ui.refresh();
+    }
+    var qp = G.questProgress();
+    if (qp.quest && qp.all && !st.quest.done) {
+      st.quest.done = true;
+      var rw = qp.quest.reward, k;
+      G.addXp(rw.xp);
+      for (k in rw.items) { if (rw.items.hasOwnProperty(k)) { addItem(k, rw.items[k], true); } }
+      G.ui.questDone(qp.quest);
+      G.save(false);
+    }
+  }
+
+  /* ------------------------------------------------------------------ acoes */
+  G.craft = function (id) {
+    var rec = null, i, st = G.state;
+    for (i = 0; i < D.RECIPES.length; i++) { if (D.RECIPES[i].id === id) { rec = D.RECIPES[i]; } }
+    if (!rec) { return false; }
+    if (st.inv[id] > 0) { G.ui.toast('Você já possui ' + D.ITEMS[id].name + '.'); return false; }
+    if (rec.needs && !G.nearStruct(rec.needs, 7)) { G.ui.toast('Fique perto de uma oficina pronta para fabricar isto.'); return false; }
+    for (var k in rec.cost) { if (rec.cost.hasOwnProperty(k) && st.inv[k] < rec.cost[k]) { G.ui.toast('Faltam materiais para fabricar.'); return false; } }
+    for (k in rec.cost) { if (rec.cost.hasOwnProperty(k)) { st.inv[k] -= rec.cost[k]; } }
+    st.inv[id] = 1;
+    G.ui.toast(D.ITEMS[id].name + ' fabricado!');
+    floater(st.player.x, 2.4, st.player.z, D.ITEMS[id].name, '#ffe9a8');
+    G.addXp(12);
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  /* estrutura pronta do tipo dado dentro do alcance (ou null) */
+  G.nearStruct = function (type, dist) {
+    var st = G.state, p = st.player, i, best = null, bd = dist * dist;
+    for (i = 0; i < st.structs.length; i++) {
+      var s = st.structs[i];
+      if (s.type !== type || (s.prog !== undefined && s.prog < 1)) { continue; }
+      var d = (s.x - p.x) * (s.x - p.x) + (s.z - p.z) * (s.z - p.z);
+      if (d <= bd) { bd = d; best = s; }
+    }
+    return best;
+  };
+  /* construcoes avancadas ficam liberadas ao concluir o Capitulo I */
+  G.buildUnlocked = function (def) {
+    var q = G.state.quest;
+    return !def.gate || q.done || q.id !== 'q_abrigo';
+  };
+  /* Capitulo II: aceito conversando com Yara depois de concluir o I */
+  G.startQuest2 = function () {
+    var st = G.state;
+    if (st.quest.id === 'q_colheita') { return false; }
+    st.quest = { id: 'q_colheita', done: false };
+    addItem('seed', 3, true);
+    G.ui.toast('Missão iniciada: A primeira colheita. Yara lhe deu 3 sementes.');
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  /* deposito: guarda tudo exceto ferramentas / retira tudo */
+  G.storeAll = function (s) {
+    var st = G.state, k, n = 0;
+    if (!s.inv) { s.inv = {}; }
+    for (k in D.ITEMS) {
+      if (D.ITEMS.hasOwnProperty(k) && !D.ITEMS[k].tool && st.inv[k] > 0) { s.inv[k] = (s.inv[k] || 0) + st.inv[k]; n += st.inv[k]; st.inv[k] = 0; }
+    }
+    if (n > 0) { st.stats.stored = 1; G.addXp(5); checkQuest(); G.save(false); }
+    G.ui.refresh();
+    return n;
+  };
+  G.takeAll = function (s) {
+    var st = G.state, k, n = 0;
+    if (!s.inv) { return 0; }
+    for (k in s.inv) { if (s.inv.hasOwnProperty(k) && s.inv[k] > 0) { st.inv[k] = (st.inv[k] || 0) + s.inv[k]; n += s.inv[k]; s.inv[k] = 0; } }
+    if (n > 0) { G.save(false); }
+    G.ui.refresh();
+    return n;
+  };
+  G.canAfford = function (cost) {
+    for (var k in cost) { if (cost.hasOwnProperty(k) && !(G.state.inv[k] >= cost[k])) { return false; } }
+    return true;
+  };
+
+  G.useItem = function (id) {
+    var st = G.state, it = D.ITEMS[id], p = st.player;
+    if (!it || !(st.inv[id] > 0) || it.tool) { return false; }
+    if (it.food === undefined) { return false; }
+    st.inv[id]--;
+    p.food = Math.min(100, p.food + it.food);
+    if (it.water) { p.water = Math.min(100, p.water + it.water); }
+    if (it.hp) { p.hp = Math.min(p.maxhp, p.hp + it.hp); }
+    floater(p.x, 2.4, p.z, '+' + it.food + ' fome', '#9be37a');
+    G.ui.refresh();
+    return true;
+  };
+
+  function startAct(type, dur, target) {
+    G.act = { type: type, dur: dur, t: 0, hit: false, target: target };
+  }
+
+  function faceTo(x, z) {
+    var p = G.state.player;
+    p.yaw = Math.atan2(x - p.x, z - p.z);
+  }
+
+  /* repeat = true quando o botao/tecla esta sendo SEGURADO: so repete trabalho, nunca abre conversa */
+  G.interact = function (repeat) {
+    if (!G.running || G.act || G.build || G.fade) { return; }
+    var tg = G.target;
+    if (!tg) { return; }
+    if (repeat && tg.kind === 'npc') { return; }
+    var st = G.state;
+    switch (tg.kind) {
+      case 'res':
+        faceTo(tg.ref.x, tg.ref.z);
+        startAct(tg.ref.type === 'rock' ? 'mine' : (tg.ref.type === 'bush' ? 'pick' : 'chop'), tg.ref.type === 'bush' ? 0.7 : 0.8, tg.ref);
+        break;
+      case 'water':
+        if (tg.fish) { faceTo(st.player.x + Math.sin(st.player.yaw) * 2, st.player.z + Math.cos(st.player.yaw) * 2); startAct('fish', 2.2, null); }
+        else { startAct('drink', 1.3, null); }
+        break;
+      case 'npc':
+        faceTo(tg.ref.x, tg.ref.z);
+        tg.ref.yaw = Math.atan2(st.player.x - tg.ref.x, st.player.z - tg.ref.z);
+        G.ui.dialog(tg.ref); break;
+      case 'struct':
+        faceTo(tg.ref.x, tg.ref.z);
+        if (tg.ref.type === 'house') {
+          if (tg.ref.prog < 1) { startAct('build', 0.9, tg.ref); }
+          else { G.rest(); }
+        } else if (tg.ref.type === 'fire') {
+          if (!tg.ref.lit) { startAct('light', 1.0, tg.ref); }
+          else { startAct('cook', 1.1, tg.ref); }
+        } else if (tg.ref.type === 'farm') {
+          if (tg.ref.stage === 0) {
+            if (!(st.inv.seed > 0)) { G.ui.toast('Você precisa de sementes. Colha frutas nos arbustos: às vezes vêm sementes.'); return; }
+            startAct('plant', 1.0, tg.ref);
+          } else if (tg.ref.stage === 2) { startAct('harvest', 1.1, tg.ref); }
+        } else if (tg.ref.type === 'storage') {
+          if (!repeat) { G.ui.storage(tg.ref); }
+        } else if (tg.ref.type === 'workshop') {
+          if (!repeat) { G.ui.workshop(); }
+        }
+        break;
+    }
+  };
+
+  function weaponDamage() {
+    var st = G.state, base = 4;
+    if (hasTool('spear')) { base = 11; } else if (hasTool('axe')) { base = 7; }
+    return base + st.attrs.forca * 0.7 + 2 * sk('cacador');
+  }
+  G.attack = function () {
+    if (!G.running || G.act || G.build || G.fade) { return; }
+    startAct('attack', 0.5, null);
+  };
+  G.equipped = function () {
+    var a = G.act;
+    if (a) {
+      if (a.type === 'chop' && hasTool('axe')) { return 'axe'; }
+      if (a.type === 'mine' && hasTool('pick')) { return 'pick'; }
+      if (a.type === 'attack') { return hasTool('spear') ? 'spear' : (hasTool('axe') ? 'axe' : null); }
+      if (a.type === 'build') { return 'hammer'; }
+      if (a.type === 'fish') { return hasTool('rod') ? 'rod' : null; }
+      if (a.type === 'plant' || a.type === 'harvest') { return hasTool('hoe') ? 'hoe' : null; }
+    }
+    return hasTool('spear') ? 'spear' : null;
+  };
+
+  function applyHit() {
+    var a = G.act, st = G.state, p = st.player, r = a.target, i;
+    if (a.type === 'chop') {
+      if (r.dead) { return; }
+      var dmg = (hasTool('axe') ? 1 : 0.5) * (1 + 0.25 * sk('lenhador'));
+      r.hp -= dmg; r.shake = 0.35;
+      p.energy = Math.max(0, p.energy - 1.5);
+      if (r.hp <= 0.01) {
+        r.dead = true; r.t = 160 + Math.random() * 60; st.res[r.id] = { t: r.t };
+        var n = hasTool('axe') ? r.yield : Math.max(1, Math.round(r.yield * 0.5));
+        if (st.attrs.forca >= 6) { n++; }
+        addItem('wood', n); st.stats.wood += n; G.addXp(5 + n);
+        G.ui.toast('Árvore derrubada: +' + n + ' madeira.');
+        checkQuest();
+      } else { floater(r.x, 2.2, r.z, hasTool('axe') ? 'toc!' : 'toc', '#ddd'); G.addXp(1); }
+    } else if (a.type === 'mine') {
+      if (r.dead) { return; }
+      var d2 = (hasTool('pick') ? 1 : 0.5) * (1 + 0.25 * sk('minerador'));
+      r.hp -= d2; r.shake = 0.35;
+      p.energy = Math.max(0, p.energy - 1.5);
+      if (r.hp <= 0.01) {
+        r.dead = true; r.t = 200 + Math.random() * 60; st.res[r.id] = { t: r.t };
+        var m = hasTool('pick') ? r.yield : 1;
+        if (st.attrs.forca >= 6) { m++; }
+        addItem('stone', m); st.stats.stone += m; G.addXp(5 + m);
+        G.ui.toast('Pedra extraída: +' + m + '.');
+        checkQuest();
+      } else { floater(r.x, 1.6, r.z, 'clac!', '#ddd'); G.addXp(1); }
+    } else if (a.type === 'pick') {
+      if (r.dead) { return; }
+      r.dead = true; r.t = 110 + Math.random() * 40; st.res[r.id] = { t: r.t };
+      var b = r.yield + sk('coletor'); addItem('berry', b); st.stats.food += b; G.addXp(4);
+      if (Math.random() < 0.4 + 0.1 * sk('coletor')) { addItem('seed', 1, true); G.ui.toast('Frutas colhidas: +' + b + ' e 1 semente.'); }
+      else { G.ui.toast('Frutas colhidas: +' + b + '.'); }
+      checkQuest();
+    } else if (a.type === 'drink') {
+      p.water = Math.min(100, p.water + 38);
+      floater(p.x, 2.4, p.z, '+38 água', '#7fd0ff');
+      if (!st.stats.river) { st.stats.river = 1; }
+    } else if (a.type === 'build') {
+      var s = a.target;
+      s.prog = Math.min(1, s.prog + 0.2);
+      p.energy = Math.max(0, p.energy - 2);
+      floater(s.x, 2.6, s.z, Math.round(s.prog * 100) + '%', '#ffe9a8');
+      if (s.prog >= 1) {
+        st.stats.house = 1; G.addXp(40); G.ui.toast('Moradia concluída! Aproxime-se para descansar.');
+        checkQuest(); G.save(false);
+      }
+    } else if (a.type === 'light') {
+      a.target.lit = true; st.stats.fire = 1; G.addXp(15);
+      G.ui.toast('A fogueira está acesa.'); checkQuest(); G.save(false);
+    } else if (a.type === 'cook') {
+      if (st.inv.meat > 0) { st.inv.meat--; st.inv.cooked++; floater(p.x, 2.4, p.z, 'Carne assada', '#ffe9a8'); G.addXp(4); G.ui.refresh(); }
+      else if (st.inv.fish > 0) { st.inv.fish--; st.inv.grilled++; floater(p.x, 2.4, p.z, 'Peixe assado', '#ffe9a8'); G.addXp(4); G.ui.refresh(); }
+    } else if (a.type === 'fish') {
+      var chance = Math.min(0.95, 0.45 + st.attrs.sobrevivencia * 0.05 + 0.08 * sk('pescador'));
+      if (Math.random() < chance) {
+        var nf = (Math.random() < 0.25 + st.attrs.sobrevivencia * 0.02) ? 2 : 1;
+        addItem('fish', nf); st.stats.fish = 1; st.stats.food += nf; G.addXp(8);
+        G.ui.toast('Você pescou ' + nf + (nf > 1 ? ' peixes!' : ' peixe!')); checkQuest(); G.save(false);
+      } else { floater(p.x, 2.2, p.z, 'Nada mordeu...', '#ddd'); }
+    } else if (a.type === 'plant') {
+      var f = a.target;
+      if (f.stage === 0 && st.inv.seed > 0) {
+        st.inv.seed--; f.stage = 1; f.grow = 0; st.stats.planted = 1; G.addXp(10);
+        floater(f.x, 1.4, f.z, 'Plantado!', '#9be37a'); G.ui.toast('Mandioca plantada. Leva cerca de 3 minutos (ou uma noite de descanso).');
+        checkQuest(); G.ui.refresh(); G.save(false);
+      }
+    } else if (a.type === 'harvest') {
+      var fh = a.target;
+      if (fh.stage === 2) {
+        var ym = 3 + (hasTool('hoe') ? 2 : 0) + (st.cls === 'agricultor' ? 1 : 0) + sk('lavrador');
+        addItem('manioc', ym); addItem('seed', 1, true); st.stats.harvest = 1; G.addXp(20);
+        fh.stage = 0; fh.grow = 0;
+        G.ui.toast('Colheita: +' + ym + ' mandioca e 1 semente.'); checkQuest(); G.save(false);
+      }
+    } else if (a.type === 'attack') {
+      var fw = forward(p.yaw), dmgA = weaponDamage();
+      for (i = 0; i < G.animals.length; i++) {
+        var an = G.animals[i];
+        if (an.dead) { continue; }
+        var dx = an.x - p.x, dz = an.z - p.z, dist = Math.sqrt(dx * dx + dz * dz);
+        if (dist < 2.3 && (dx * fw.x + dz * fw.z) / (dist || 1) > 0.2) {
+          an.hp -= dmgA; an.flash = 0.25; an.hostile = true; an.st = an.kind === 'capybara' ? 'flee' : 'chase';
+          floater(an.x, 1.5, an.z, '-' + Math.round(dmgA), '#ff9a8a');
+          if (an.hp <= 0) { killAnimal(an); }
+          G.bonk = 0.12;
+        }
+      }
+    }
+  }
+
+  function killAnimal(an) {
+    an.dead = true; an.respawn = 90 + Math.random() * 60;
+    var st = G.state;
+    var dr = an.drop + (sk('cacador') >= 3 ? 1 : 0);
+    addItem('meat', dr); st.stats.food += dr; st.stats.kills++;
+    G.addXp(an.xp);
+    G.ui.toast((an.kind === 'jaguar' ? 'Onça' : 'Capivara') + ' abatida: +' + dr + ' carne.');
+    checkQuest();
+  }
+
+  G.damagePlayer = function (n) {
+    var p = G.state.player;
+    p.hp -= n; G.hurt = 0.4;
+    floater(p.x, 2.4, p.z, '-' + Math.round(n), '#ff6a6a');
+    if (p.hp <= 0) { faint(); }
+  };
+  function faint() {
+    var st = G.state, p = st.player;
+    p.hp = Math.round(p.maxhp * 0.6); p.food = Math.max(p.food, 35); p.water = Math.max(p.water, 35);
+    p.x = Wd.START.x; p.z = Wd.START.z; G.act = null; G.build = null;
+    st.time = (st.time + 240) % 1440;
+    for (var i = 0; i < G.animals.length; i++) { if (G.animals[i].kind === 'jaguar') { G.animals[i].st = 'idle'; } }
+    G.ui.died();
+    G.save(false);
+  }
+
+  G.rest = function () {
+    var st = G.state, p = st.player, near = false, i;
+    for (i = 0; i < st.structs.length; i++) {
+      var s = st.structs[i];
+      if (s.type === 'house' && s.prog >= 1 && Math.sqrt((s.x - p.x) * (s.x - p.x) + (s.z - p.z) * (s.z - p.z)) < 5) { near = true; }
+    }
+    if (!near) { G.ui.toast('Aproxime-se de uma moradia pronta para descansar.'); return false; }
+    G.fade = { t: 0, dur: 1.8, done: false };
+    return true;
+  };
+  /* faz as plantacoes avancarem 'mins' minutos de jogo */
+  function growFarms(mins) {
+    var ss = G.state.structs, i;
+    for (i = 0; i < ss.length; i++) {
+      if (ss[i].type === 'farm' && ss[i].stage === 1) {
+        ss[i].grow += mins * (1 + 0.15 * sk('lavrador')) / D.GROW_MIN;
+        if (ss[i].grow >= 1) { ss[i].grow = 1; ss[i].stage = 2; }
+      }
+    }
+  }
+  function finishRest() {
+    var st = G.state, p = st.player;
+    var t = st.time, wake = 7 * 60;
+    growFarms(t < wake ? wake - t : 1440 - t + wake);
+    if (t < wake) { st.time = wake; } else { st.time = wake; st.day++; }
+    p.energy = 100; p.hp = Math.min(p.maxhp, p.hp + 35);
+    p.food = Math.max(10, p.food - 12); p.water = Math.max(10, p.water - 12);
+    st.stats.rest = 1; G.addXp(25);
+    G.ui.toast('Você descansou. Um novo dia começa.');
+    checkQuest(); G.save(false);
+  }
+
+  /* ------------------------------------------------------------------ construcao */
+  G.startBuild = function (id) {
+    var def = null, i;
+    for (i = 0; i < D.BUILDS.length; i++) { if (D.BUILDS[i].id === id) { def = D.BUILDS[i]; } }
+    if (!def || !G.buildUnlocked(def)) { G.ui.toast('Conclua o Capítulo I para liberar esta construção.'); return false; }
+    if (!G.canAfford(def.cost)) { G.ui.toast('Faltam materiais para construir.'); return false; }
+    G.build = { id: id, def: def, rot: G.state.player.yaw, x: 0, z: 0, valid: false, why: '' };
+    G.act = null;
+    updateBuildGhost();
+    return true;
+  };
+  G.cancelBuild = function () { G.build = null; G.ui.refresh(); };
+  G.rotateBuild = function () { if (G.build) { G.build.rot += Math.PI / 4; } };
+
+  function updateBuildGhost() {
+    var b = G.build, p = G.state.player, fw = forward(G.cam.yaw + Math.PI);
+    var camFw = { x: -Math.sin(G.cam.yaw), z: -Math.cos(G.cam.yaw) };
+    var d = b.def.radius + 2.0;
+    b.x = Math.round((p.x + camFw.x * d) * 2) / 2;
+    b.z = Math.round((p.z + camFw.z * d) * 2) / 2;
+    b.valid = true; b.why = '';
+    var r = b.def.radius, i, o;
+    if (Math.abs(b.x) > Wd.HS - 4 || Math.abs(b.z) > Wd.HS - 4) { b.valid = false; b.why = 'Fora dos limites da região.'; return; }
+    var pts = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]];
+    for (i = 0; i < pts.length; i++) {
+      if (Wd.terrainAt(b.x + pts[i][0], b.z + pts[i][1]) === TERR.WATER) { b.valid = false; b.why = 'Não é possível construir na água.'; return; }
+    }
+    var list = G.world.resGrid.query(b.x, b.z, r + 3);
+    for (i = 0; i < list.length; i++) {
+      o = list[i];
+      if (o.dead) { continue; }
+      var dx = o.x - b.x, dz = o.z - b.z, rr = o.r + r;
+      if (dx * dx + dz * dz < rr * rr) { b.valid = false; b.why = 'Há uma árvore ou pedra no caminho.'; return; }
+    }
+    var ss = G.state.structs;
+    for (i = 0; i < ss.length; i++) {
+      var sx = ss[i].x - b.x, sz = ss[i].z - b.z, sr = (D.CLEAR[ss[i].type] || 0.9) + r;
+      if (sx * sx + sz * sz < sr * sr) { b.valid = false; b.why = 'Muito perto de outra construção.'; return; }
+    }
+    if (!G.canAfford(b.def.cost)) { b.valid = false; b.why = 'Materiais insuficientes.'; }
+  }
+
+  G.confirmBuild = function () {
+    var b = G.build, st = G.state;
+    if (!b) { return false; }
+    if (!b.valid) { G.ui.toast(b.why || 'Local inválido.'); return false; }
+    for (var k in b.def.cost) { if (b.def.cost.hasOwnProperty(k)) { st.inv[k] -= b.def.cost[k]; } }
+    var s = { id: st.nextStructId++, type: b.id, x: b.x, z: b.z, rot: b.rot, prog: b.id === 'house' ? 0 : 1, lit: false };
+    if (b.id === 'farm') { s.stage = 0; s.grow = 0; }
+    if (b.id === 'storage') { s.inv = {}; }
+    st.structs.push(s);
+    var keep = false;
+    if (b.id === 'house') { st.stats.site = 1; G.ui.toast('Local escolhido. Aproxime-se e use "Construir" para levantar as paredes.'); }
+    else if (b.id === 'fire') { G.ui.toast('Fogueira montada. Use "Acender".'); }
+    else if (b.id === 'workshop') { st.stats.workshop = 1; G.ui.toast('Oficina pronta. Fique perto dela e abra "Fabricar".'); }
+    else if (b.id === 'farm') { st.stats.farmbuilt = 1; G.ui.toast('Área de cultivo pronta. Use "Plantar" (precisa de sementes).'); }
+    else if (b.id === 'storage') { st.stats.storage = 1; G.ui.toast('Depósito pronto. Aproxime-se para guardar recursos.'); }
+    else if (b.id === 'fence') { keep = G.canAfford(b.def.cost); }
+    G.addXp(b.id === 'fence' ? 2 : 10);
+    if (!keep) { G.build = null; }
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+
+  /* ------------------------------------------------------------------ alvo de interacao */
+  function findTarget() {
+    var st = G.state, p = st.player, best = null, bestScore = 1e9, i, fw = forward(p.yaw);
+    var list = G.world.resGrid.query(p.x, p.z, 4);
+    for (i = 0; i < list.length; i++) {
+      var o = list[i];
+      if (o.dead) { continue; }
+      var dx = o.x - p.x, dz = o.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
+      var reach = o.r + 1.5;
+      if (d > reach) { continue; }
+      var facing = (dx * fw.x + dz * fw.z) / (d || 1);
+      var score = d - facing * 0.6;
+      if (score < bestScore) {
+        var lbl, ic;
+        if (o.type === 'tree') { lbl = 'Cortar árvore'; ic = 'axe'; }
+        else if (o.type === 'palm') { lbl = 'Cortar palmeira'; ic = 'axe'; }
+        else if (o.type === 'rock') { lbl = 'Quebrar pedra'; ic = 'pick'; }
+        else { lbl = 'Colher frutas'; ic = 'berry'; }
+        best = { kind: 'res', ref: o, label: lbl, icon: ic }; bestScore = score;
+      }
+    }
+    for (i = 0; i < st.structs.length; i++) {
+      var s = st.structs[i], sdx = s.x - p.x, sdz = s.z - p.z, sd = Math.sqrt(sdx * sdx + sdz * sdz);
+      var sreach = (D.COLL[s.type] || 1.2) + 1.6;
+      if (sd > sreach) { continue; }
+      var lb = null, icn = null;
+      if (s.type === 'house') {
+        if (s.prog < 1) { lb = 'Construir (' + Math.round(s.prog * 100) + '%)'; icn = 'hammer'; } else { lb = 'Descansar'; icn = 'bed'; }
+      } else if (s.type === 'fire') {
+        if (!s.lit) { lb = 'Acender fogueira'; icn = 'fire'; } else if (st.inv.meat > 0) { lb = 'Cozinhar carne'; icn = 'meat'; }
+        else if (st.inv.fish > 0) { lb = 'Assar peixe'; icn = 'fish'; }
+      } else if (s.type === 'farm') {
+        if (s.stage === 0) { lb = 'Plantar mandioca'; icn = 'seed'; }
+        else if (s.stage === 2) { lb = 'Colher mandioca'; icn = 'manioc'; }
+      } else if (s.type === 'storage') { lb = 'Abrir depósito'; icn = 'bag'; }
+      else if (s.type === 'workshop') { lb = 'Usar oficina'; icn = 'hammer'; }
+      if (lb && sd - 2.0 < bestScore) { best = { kind: 'struct', ref: s, label: lb, icon: icn }; bestScore = sd - 2.0; }
+    }
+    for (i = 0; i < G.npcs.length; i++) {
+      var n = G.npcs[i], ndx = n.x - p.x, ndz = n.z - p.z, nd = Math.sqrt(ndx * ndx + ndz * ndz);
+      if (nd < 2.6 && nd - 0.6 < bestScore) { best = { kind: 'npc', ref: n, label: 'Conversar', icon: 'talk' }; bestScore = nd - 0.6; }
+    }
+    if (!best) {
+      var ax = p.x + fw.x * 1.6, az = p.z + fw.z * 1.6;
+      if (Wd.riverDist(ax, az) < 0.4 || Wd.riverDist(p.x, p.z) < 0.4) {
+        /* com a vara e sem muita sede, a acao vira pescar */
+        if (hasTool('rod') && st.player.water >= 70) { best = { kind: 'water', fish: true, label: 'Pescar', icon: 'fish' }; }
+        else { best = { kind: 'water', label: 'Beber água', icon: 'drop' }; }
+      }
+    }
+    G.target = best;
+  }
+
+  /* ------------------------------------------------------------------ IA */
+  function moveEntity(e, tx, tz, speed, dt, rad) {
+    var dx = tx - e.x, dz = tz - e.z, d = Math.sqrt(dx * dx + dz * dz);
+    if (d < 0.05) { return d; }
+    var step = Math.min(d, speed * dt);
+    var nx = e.x + dx / d * step, nz = e.z + dz / d * step;
+    pushOut(nx, nz, rad, tmp);
+    e.x = tmp.x; e.z = tmp.z;
+    e.yaw = Math.atan2(dx, dz);
+    e.phase += dt * speed * 2.2;
+    e.mv = Math.min(1, speed / 3);
+    return d;
+  }
+  function updateNpc(n, dt) {
+    n.t -= dt; n.mv = 0;
+    if (n.act > 0) { n.act -= dt; }
+    if (n.st === 'idle') {
+      if (n.t <= 0) {
+        if (Math.random() < 0.35) { n.st = 'work'; n.t = 2 + Math.random() * 3; n.yaw = Math.random() * 6.28; }
+        else {
+          var a = Math.random() * 6.28, r = 2 + Math.random() * 5;
+          var tx = n.hx + Math.cos(a) * r, tz = n.hz + Math.sin(a) * r;
+          if (Wd.terrainAt(tx, tz) !== TERR.WATER) { n.tx = tx; n.tz = tz; n.st = 'walk'; n.t = 8; } else { n.t = 1; }
+        }
+      }
+    } else if (n.st === 'walk') {
+      var d = moveEntity(n, n.tx, n.tz, 1.3, dt, 0.35);
+      if (d < 0.3 || n.t <= 0) { n.st = 'idle'; n.t = 1.5 + Math.random() * 3; }
+    } else if (n.st === 'work') {
+      n.act = 1;
+      if (n.t <= 0) { n.st = 'idle'; n.t = 1 + Math.random() * 2; n.act = 0; }
+    }
+  }
+  function updateAnimal(a, dt) {
+    var p = G.state.player, dx = p.x - a.x, dz = p.z - a.z, d = Math.sqrt(dx * dx + dz * dz);
+    a.t -= dt; a.mv = 0;
+    if (a.flash > 0) { a.flash -= dt; }
+    if (a.atk > 0) { a.atk -= dt; }
+    if (a.kind === 'capybara') {
+      if (d < 6 && a.st !== 'flee') { a.st = 'flee'; a.t = 3; }
+      if (a.st === 'flee') {
+        moveEntity(a, a.x - dx / (d || 1) * 5, a.z - dz / (d || 1) * 5, 4.2, dt, 0.4);
+        if (a.t <= 0 && d > 9) { a.st = 'idle'; a.t = 2; }
+      } else if (a.st === 'idle') {
+        if (a.t <= 0) { var ang = Math.random() * 6.28, rr = 3 + Math.random() * 5; a.tx = a.x + Math.cos(ang) * rr; a.tz = a.z + Math.sin(ang) * rr; a.st = 'walk'; a.t = 6; }
+      } else if (a.st === 'walk') {
+        var dd = moveEntity(a, a.tx, a.tz, 1.2, dt, 0.4);
+        if (dd < 0.3 || a.t <= 0) { a.st = 'idle'; a.t = 2 + Math.random() * 4; }
+      }
+    } else {
+      var night = G.isNight();
+      var aggro = night ? 13 : 8;
+      if (a.hp < a.maxhp * 0.25) { a.st = 'flee'; }
+      if (a.st === 'chase') {
+        if (d > aggro + 8) { a.st = 'idle'; a.t = 3; }
+        else if (d > 1.4) { moveEntity(a, p.x, p.z, 4.6, dt, 0.5); }
+        else { a.yaw = Math.atan2(dx, dz); if (a.atk <= 0) { a.atk = 1.4; G.damagePlayer(6 + (night ? 3 : 0)); } }
+      } else if (a.st === 'flee') {
+        moveEntity(a, a.x - dx / (d || 1) * 6, a.z - dz / (d || 1) * 6, 4.8, dt, 0.5);
+        if (d > 20) { a.st = 'idle'; a.t = 4; a.hp = Math.min(a.maxhp, a.hp + 10); }
+      } else if (a.st === 'idle') {
+        if (d < aggro && Wd.riverDist(p.x, p.z) > -1) { a.st = 'chase'; }
+        else if (a.t <= 0) { var an2 = Math.random() * 6.28, r2 = 4 + Math.random() * 8; a.tx = a.x + Math.cos(an2) * r2; a.tz = a.z + Math.sin(an2) * r2; a.st = 'walk'; a.t = 8; }
+      } else if (a.st === 'walk') {
+        if (d < aggro) { a.st = 'chase'; }
+        else { var d3 = moveEntity(a, a.tx, a.tz, 1.6, dt, 0.5); if (d3 < 0.3 || a.t <= 0) { a.st = 'idle'; a.t = 2 + Math.random() * 4; } }
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------ atualizacao principal */
+  G.update = function (dt) {
+    if (!G.running) { return; }
+    var st = G.state, p = st.player, i;
+    st.playtime += dt;
+    if (G.hurt > 0) { G.hurt -= dt; }
+    if (G.bonk > 0) { G.bonk -= dt; }
+
+    /* transicao de descanso */
+    if (G.fade) {
+      G.fade.t += dt;
+      if (!G.fade.done && G.fade.t >= G.fade.dur * 0.5) { G.fade.done = true; finishRest(); }
+      if (G.fade.t >= G.fade.dur) { G.fade = null; }
+    }
+
+    /* tempo */
+    st.time += dt * 4;
+    if (st.time >= 1440) { st.time -= 1440; st.day++; }
+
+    /* movimento */
+    var inp = G.input, moving = false, speedNow = 0;
+    var mag = Math.sqrt(inp.ix * inp.ix + inp.iy * inp.iy);
+    if (!G.act && !G.fade && mag > 0.12) {
+      if (mag > 1) { inp.ix /= mag; inp.iy /= mag; mag = 1; }
+      var s = Math.sin(G.cam.yaw), c = Math.cos(G.cam.yaw);
+      var mx = -s * inp.iy + c * inp.ix, mz = -c * inp.iy - s * inp.ix;
+      var wantRun = inp.run && p.energy > 6;
+      var sp = (wantRun ? 5.6 * (1 + 0.04 * sk('corredor')) : 3.2) * Math.min(1, mag);
+      if (p.energy <= 0) { sp *= 0.7; }
+      if (Wd.terrainAt(p.x, p.z) === TERR.WATER) { sp *= 0.55; }
+      var tgt = Math.atan2(mx, mz), dy = tgt - p.yaw;
+      while (dy > Math.PI) { dy -= 6.2832; } while (dy < -Math.PI) { dy += 6.2832; }
+      p.yaw += dy * Math.min(1, dt * 14);
+      var nx = p.x + mx / (mag || 1) * sp * dt * (mag > 0 ? 1 : 0), nz = p.z + mz / (mag || 1) * sp * dt;
+      var ox = p.x, oz = p.z;
+      pushOut(nx, nz, 0.38, tmp);
+      p.x = tmp.x; p.z = tmp.z;
+      speedNow = sp; moving = true;
+      st.stats.steps += Math.sqrt((p.x - ox) * (p.x - ox) + (p.z - oz) * (p.z - oz));
+      if (wantRun) { p.energy = Math.max(0, p.energy - dt * 1.4 * (1 - 0.2 * sk('corredor'))); }
+      G.pAnim.phase += dt * sp * 2.3;
+    }
+    var mvT = moving ? Math.min(1, speedNow / 3.2) : 0;
+    G.pAnim.mv += (mvT - G.pAnim.mv) * Math.min(1, dt * 10);
+
+    /* camera suave */
+    G.cam.x += (p.x - G.cam.x) * Math.min(1, dt * 9);
+    G.cam.z += (p.z - G.cam.z) * Math.min(1, dt * 9);
+
+    /* acao em andamento */
+    if (G.act) {
+      var a = G.act;
+      a.t += dt;
+      if (!a.hit && a.t >= a.dur * 0.55) { a.hit = true; applyHit(); }
+      if (a.t >= a.dur) {
+        G.act = null;
+        /* repeticao enquanto o botao estiver pressionado */
+        if (inp.interact && !G.build) { findTarget(); G.interact(true); }
+        else if (inp.attack && !G.build) { G.attack(); }
+      }
+    } else if (!G.build && !G.fade) {
+      if (inp.attack) { G.attack(); }
+      else if (inp.interact) { findTarget(); G.interact(true); }
+    }
+
+    /* sobrevivencia */
+    p.food = Math.max(0, p.food - dt * 0.12);
+    p.water = Math.max(0, p.water - dt * 0.17);
+    if (!moving && !G.act) { p.energy = Math.min(100, p.energy + dt * 0.5); } else { p.energy = Math.max(0, p.energy - dt * 0.04); }
+    if (p.food <= 0 || p.water <= 0) { p.hp -= dt * 1.2; if (p.hp <= 0) { faint(); } }
+    else if (p.food > 45 && p.water > 45 && p.hp < p.maxhp) { p.hp = Math.min(p.maxhp, p.hp + dt * 0.6); }
+
+    /* plantacoes */
+    for (i = 0; i < st.structs.length; i++) {
+      var sf = st.structs[i];
+      if (sf.type === 'farm' && sf.stage === 1) {
+        sf.grow += dt * 4 * (1 + 0.15 * sk('lavrador')) / D.GROW_MIN;
+        if (sf.grow >= 1) { sf.grow = 1; sf.stage = 2; G.ui.toast('A mandioca está pronta para colher!'); G.ui.refresh(); }
+      }
+    }
+
+    /* construcao e alvo */
+    if (G.build) { updateBuildGhost(); G.target = null; }
+    else if (!G.act) { findTarget(); }
+
+    /* recursos renascendo */
+    questT += dt;
+    var res = G.world.res;
+    if (questT >= 1) {
+      for (var key in st.res) {
+        if (st.res.hasOwnProperty(key)) {
+          var rr = res[key]; st.res[key].t -= questT; rr.t = st.res[key].t;
+          if (rr.t <= 0) { rr.dead = false; rr.hp = rr.maxhp; delete st.res[key]; }
+        }
+      }
+      checkQuest();
+      questT = 0;
+    }
+    for (i = 0; i < res.length; i++) { if (res[i].shake > 0) { res[i].shake -= dt; } }
+
+    /* NPCs e animais */
+    for (i = 0; i < G.npcs.length; i++) { updateNpc(G.npcs[i], dt); }
+    for (i = 0; i < G.animals.length; i++) {
+      var an = G.animals[i];
+      if (an.dead) {
+        an.respawn -= dt;
+        if (an.respawn <= 0) { G.animals[i] = makeAnimal(an.kind); }
+      } else { updateAnimal(an, dt); }
+    }
+
+    /* textos flutuantes */
+    for (i = G.floaters.length - 1; i >= 0; i--) { G.floaters[i].t += dt; if (G.floaters[i].t > 1.4) { G.floaters.splice(i, 1); } }
+
+    /* salvamento automatico */
+    autosaveT += dt;
+    if (autosaveT >= 25) { autosaveT = 0; G.save(false); }
+  };
+
+  /* depuracao para testes automatizados */
+  G.debugTeleport = function (x, z) { var p = G.state.player; p.x = x; p.z = z; G.cam.x = x; G.cam.z = z; };
+  G.nearestRes = function (type, ax, az) {
+    var best = null, bd = 1e9;
+    for (var i = 0; i < G.world.res.length; i++) {
+      var o = G.world.res[i];
+      if (o.type !== type || o.dead) { continue; }
+      var d = (o.x - ax) * (o.x - ax) + (o.z - az) * (o.z - az);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  };
+})();

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TEX Origins">
+<meta name="theme-color" content="#1a1410">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>TEX Origins — A Ascensão das Civilizações</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="view"></canvas>
+
+  <!-- ================= TELA INICIAL ================= -->
+  <div id="screen-title" class="screen">
+    <div class="title-box">
+      <div class="logo-sub">TEX Engenharia &amp; Inovação apresenta</div>
+      <h1 class="logo">TEX ORIGINS</h1>
+      <div class="logo-tag">A Ascensão das Civilizações</div>
+      <div class="menu-col">
+        <button class="btn big" id="m-new">Novo jogo</button>
+        <button class="btn big" id="m-continue">Continuar</button>
+        <button class="btn" id="m-settings">Configurações</button>
+        <button class="btn" id="m-diag">Diagnóstico do dispositivo</button>
+      </div>
+      <div class="foot">Protótipo jogável v<span id="ver"></span> · Os povos e territórios são uma proposta de jogabilidade, em validação cultural.</div>
+    </div>
+  </div>
+
+  <!-- ================= SALVAMENTOS ================= -->
+  <div id="screen-slots" class="screen hidden">
+    <div class="panel-big">
+      <h2 id="slots-title">Campanhas</h2>
+      <div id="slots-list"></div>
+      <div class="row"><button class="btn" id="slots-back">Voltar</button></div>
+    </div>
+  </div>
+
+  <!-- ================= CRIACAO DE PERSONAGEM ================= -->
+  <div id="screen-create" class="screen hidden">
+    <div class="panel-big wide">
+      <h2>Criar personagem</h2>
+      <div class="create-grid">
+        <div class="create-col">
+          <canvas id="create-portrait" width="120" height="120"></canvas>
+          <label class="lbl">Nome</label>
+          <input id="c-name" type="text" maxlength="18" value="Aruã" autocomplete="off" autocorrect="off" autocapitalize="words">
+          <label class="lbl">Tom de pele</label>
+          <div id="c-skin" class="swatches"></div>
+          <label class="lbl">Cor da vestimenta</label>
+          <div id="c-cloth" class="swatches"></div>
+        </div>
+        <div class="create-col">
+          <label class="lbl">Povo de origem (referência de jogabilidade)</label>
+          <div id="c-civ" class="cards"></div>
+          <label class="lbl">Classe inicial</label>
+          <div id="c-cls" class="cards small"></div>
+          <div id="c-desc" class="desc"></div>
+        </div>
+      </div>
+      <div class="row"><button class="btn" id="create-back">Voltar</button><button class="btn big gold" id="create-go">Começar jornada</button></div>
+    </div>
+  </div>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="hidden">
+    <div id="hud-tl" class="panel">
+      <canvas id="portrait" width="64" height="64"></canvas>
+      <div class="bars">
+        <div class="pname"><span id="h-name"></span> <span class="lvl" id="h-lvl"></span></div>
+        <div class="bar hp"><i id="b-hp"></i><span id="t-hp"></span></div>
+        <div class="bar food"><i id="b-food"></i><span id="t-food"></span></div>
+        <div class="bar water"><i id="b-water"></i><span id="t-water"></span></div>
+        <div class="bar energy"><i id="b-energy"></i><span id="t-energy"></span></div>
+        <div class="bar xp"><i id="b-xp"></i></div>
+      </div>
+    </div>
+
+    <div id="hud-tc" class="panel">
+      <span class="chip" title="Madeira"><span id="i-wood"></span><b id="r-wood">0</b></span>
+      <span class="chip" title="Pedra"><span id="i-stone"></span><b id="r-stone">0</b></span>
+      <span class="chip" title="Alimentos"><span id="i-food"></span><b id="r-food">0</b></span>
+    </div>
+
+    <div id="hud-tr">
+      <canvas id="minimap" width="120" height="120"></canvas>
+      <div id="clock" class="panel"><span id="c-time">07:00</span> · Dia <span id="c-day">1</span></div>
+      <div class="tr-btns">
+        <button class="btn sq" id="b-gear" aria-label="Configurações"></button>
+        <button class="btn sq" id="b-collapse" aria-label="Recolher painéis">&#9776;</button>
+      </div>
+    </div>
+
+    <div id="quest" class="panel">
+      <div class="q-head"><span class="q-tag">Missão</span> <b id="q-title"></b></div>
+      <ul id="q-list"></ul>
+    </div>
+
+    <div id="joy"><div id="joy-knob"></div></div>
+
+    <div id="hotbar"></div>
+
+    <div id="actions">
+      <button class="act big" id="btn-act"><img id="act-ico" alt=""><span id="act-lbl">Interagir</span></button>
+      <button class="act" id="btn-atk" aria-label="Atacar"><img id="atk-ico" alt=""><span>Atacar</span></button>
+      <button class="act" id="btn-run" aria-label="Correr"><img id="run-ico" alt=""><span>Correr</span></button>
+      <button class="act" id="btn-build" aria-label="Construir"><img id="build-ico" alt=""><span>Construir</span></button>
+      <button class="act" id="btn-menu" aria-label="Mochila e menus"><img id="menu-ico" alt=""><span>Mochila</span></button>
+    </div>
+
+    <div id="buildbar" class="hidden panel">
+      <div id="build-info"></div>
+      <div class="row">
+        <button class="btn" id="bb-rot"><img id="bb-rot-ico" class="ico" alt="">Girar</button>
+        <button class="btn gold" id="bb-ok"><img id="bb-ok-ico" class="ico" alt="">Confirmar</button>
+        <button class="btn" id="bb-cancel"><img id="bb-cancel-ico" class="ico" alt="">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= DIALOGO ================= -->
+  <div id="dialog" class="hidden panel">
+    <div id="d-name"></div>
+    <div id="d-text"></div>
+    <div id="d-btns" class="row"></div>
+  </div>
+
+  <!-- ================= MODAL ================= -->
+  <div id="modal" class="hidden">
+    <div class="modal-box">
+      <div id="tabs"></div>
+      <div id="modal-body"></div>
+      <button class="btn close" id="modal-close">Fechar</button>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+  <div id="rotate-hint" class="hidden">Gire o aparelho para a horizontal para jogar melhor.</div>
+  <div id="fps" class="hidden"></div>
+  <div id="loading">Carregando TEX Origins…</div>
+</div>
+<noscript><p style="color:#fff;padding:2em">O TEX Origins precisa de JavaScript ativado.</p></noscript>
+
+<script src="js/compat.js"></script>
+<script src="js/render.js"></script>
+<script src="js/world.js"></script>
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
