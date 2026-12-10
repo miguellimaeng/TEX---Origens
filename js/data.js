@@ -21,9 +21,10 @@
     fish:   { name: 'Peixe cru', icon: 'fish', food: 10, desc: 'Pescado no rio. Fica melhor assado na fogueira.' },
     grilled:{ name: 'Peixe assado', icon: 'grilled', food: 32, hp: 6, desc: 'Peixe assado na brasa.' },
     rod:    { name: 'Vara de pesca', icon: 'rod', tool: 'rod', desc: 'Permite pescar no rio quando você não está com sede.' },
+    shell:  { name: 'Colar de conchas', icon: 'shell', desc: 'Moeda de troca entre os povos do rio. Vale em qualquer aldeia amiga.' },
     hoe:    { name: 'Enxada de pedra', icon: 'hoe', tool: 'hoe', desc: 'Rende mais mandioca na colheita.' }
   };
-  D.RESOURCE_ORDER = ['wood', 'stone', 'berry', 'meat', 'cooked', 'seed', 'manioc', 'fish', 'grilled'];
+  D.RESOURCE_ORDER = ['wood', 'stone', 'berry', 'meat', 'cooked', 'seed', 'manioc', 'fish', 'grilled', 'shell'];
   D.TOOL_ORDER = ['axe', 'pick', 'spear', 'rod', 'hoe'];
   /* itens consumiveis que contam como alimento no painel */
   D.FOODS = ['berry', 'meat', 'cooked', 'manioc', 'fish', 'grilled'];
@@ -79,7 +80,7 @@
     { n: 'I', name: 'Sobrevivência', ready: true },
     { n: 'II', name: 'O nascimento da comunidade', ready: true },
     { n: 'III', name: 'O líder de guerreiros', ready: true },
-    { n: 'IV', name: 'A formação de uma nação', ready: false },
+    { n: 'IV', name: 'A formação de uma nação', ready: true },
     { n: 'V', name: 'A ascensão das civilizações', ready: false },
     { n: 'VI', name: 'A chegada dos estrangeiros', ready: false }
   ];
@@ -128,8 +129,41 @@
         { t: 'Rechaçar os invasores', key: 'raid', target: 1 }
       ],
       reward: { xp: 320, items: { wood: 12, stone: 8, meat: 4 }, text: 'Seus guerreiros agora seguem você e defendem a aldeia. Os próximos capítulos (nação, estratégia e mapa) chegarão nas próximas versões.' }
+    },
+    {
+      id: 'q_nacao', chapter: 'Capítulo IV — A formação de uma nação', title: 'Povos do rio', cat: 'Principal',
+      giver: 'Anciã Yara', place: 'Aldeias vizinhas',
+      desc: 'Nenhuma aldeia vive só. Procure os povos vizinhos, ganhe a confiança de seus caciques com presentes, troque mercadorias por colares de conchas e selem uma aliança. Uma nação começa com amigos.',
+      objectives: [
+        { t: 'Visitar um povo vizinho', key: 'visit', target: 1 },
+        { t: 'Presentear os vizinhos (2 vezes)', key: 'gifts', target: 2 },
+        { t: 'Realizar uma troca de mercadorias', key: 'sold', target: 1 },
+        { t: 'Ter 3 moradias prontas', key: 'houses', target: 3 },
+        { t: 'Selar uma aliança', key: 'alliance', target: 1 }
+      ],
+      reward: { xp: 400, items: { shell: 10, seed: 4, wood: 15 }, text: 'Seus aliados enviam tributo todo dia (colares de conchas). Os próximos capítulos (a ascensão das civilizações e os estrangeiros) chegarão nas próximas versões.' }
     }
   ];
+
+  /* ---------- povos vizinhos, presentes e comercio ---------- */
+  D.TRIBES = [
+    { id: 'itamar', name: 'Cacique Itamar', tribe: 'Povo do Alto Rio', x: 42, z: -34, cloth: [200, 150, 40], skin: 1 },
+    { id: 'tuira', name: 'Cacique Tuíra', tribe: 'Povo da Serra', x: -46, z: 38, cloth: [70, 90, 160], skin: 2 }
+  ];
+  D.GIFTS = [
+    { item: 'manioc', n: 4, rel: 14 }, { item: 'grilled', n: 3, rel: 14 }, { item: 'cooked', n: 3, rel: 14 },
+    { item: 'berry', n: 8, rel: 10 }, { item: 'wood', n: 12, rel: 8 }
+  ];
+  D.SELL = [
+    { item: 'wood', n: 10, shells: 4 }, { item: 'stone', n: 8, shells: 4 }, { item: 'manioc', n: 4, shells: 5 },
+    { item: 'grilled', n: 3, shells: 4 }, { item: 'meat', n: 4, shells: 3 }
+  ];
+  D.BUY = [
+    { item: 'seed', n: 3, cost: 3 }, { item: 'cooked', n: 3, cost: 5 }, { item: 'berry', n: 8, cost: 3 }
+  ];
+  D.ALLY_REL = 60;        // relacao minima para propor alianca
+  D.ALLY_COST = 8;        // colares de conchas
+  D.ALLY_TRIBUTE = 2;     // colares por dia por aliado
 
   /* ---------- guerreiros e invasores ---------- */
   D.WARRIOR_COST = { wood: 6, stone: 4 };
@@ -252,6 +286,11 @@
     fence: function (c) {
       line(c, 6, 24, 58, 24, '#a8743c', 6); line(c, 6, 42, 58, 42, '#a8743c', 6);
       poly(c, [10, 14, 18, 14, 18, 56, 10, 56], '#8a5a30', '#4a2c10'); poly(c, [30, 14, 38, 14, 38, 56, 30, 56], '#8a5a30', '#4a2c10'); poly(c, [48, 14, 56, 14, 56, 56, 48, 56], '#8a5a30', '#4a2c10');
+    },
+    shell: function (c) {
+      c.beginPath(); c.ellipse(32, 36, 22, 18, 0, 0, 6.2832); c.fillStyle = '#f1dcc0'; c.fill(); c.strokeStyle = '#8a6a44'; c.lineWidth = 3; c.stroke();
+      line(c, 32, 20, 32, 54, '#c9a67a', 2); line(c, 20, 24, 24, 52, '#c9a67a', 2); line(c, 44, 24, 40, 52, '#c9a67a', 2);
+      line(c, 12, 54, 20, 58, '#8a6a44', 3); line(c, 52, 54, 44, 58, '#8a6a44', 3);
     },
     heart: function (c) {
       c.beginPath(); c.moveTo(32, 54); c.bezierCurveTo(4, 34, 14, 10, 32, 24); c.bezierCurveTo(50, 10, 60, 34, 32, 54);

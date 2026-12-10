@@ -12,7 +12,7 @@
   var TERR = Wd.TERRAIN;
 
   G.state = null; G.world = null;
-  G.npcs = []; G.animals = []; G.raiders = []; G.floaters = [];
+  G.npcs = []; G.animals = []; G.raiders = []; G.tribeStructs = []; G.floaters = [];
   G.act = null; G.build = null; G.target = null; G.fade = null;
   G.running = false;
   G.cam = { yaw: 0.5, pitch: 0.62, dist: 9.5, x: 0, z: 0 };
@@ -49,9 +49,9 @@
       player: { x: Wd.START.x, z: Wd.START.z, yaw: 0.8, hp: maxhp, maxhp: maxhp, food: 80, water: 80, energy: 100, xp: 0, level: 1, rep: 0, prestige: 0, sp: 0 }, skills: {},
       attrs: attrs, inv: defaultInv(),
       time: 7 * 60, day: 1,
-      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0 },
+      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0 },
       quest: { id: 'q_abrigo', done: false },
-      res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }
+      res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }, tribes: {}
     };
   }
 
@@ -97,7 +97,7 @@
     var di = defaultInv(), k;
     if (!s.inv) { s.inv = {}; }
     for (k in di) { if (di.hasOwnProperty(k) && typeof s.inv[k] !== 'number') { s.inv[k] = 0; } }
-    var ds = { workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0 };
+    var ds = { workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0 };
     if (!s.stats) { s.stats = {}; }
     for (k in ds) { if (ds.hasOwnProperty(k) && typeof s.stats[k] !== 'number') { s.stats[k] = 0; } }
     if (!s.skills) { s.skills = {}; }
@@ -106,6 +106,7 @@
     if (!s.warriors) { s.warriors = []; }
     if (!s.nextWarriorId) { s.nextWarriorId = s.warriors.length + 1; }
     if (!s.raid) { s.raid = { state: 'idle', t: 0, left: 0 }; }
+    if (!s.tribes) { s.tribes = {}; }
     if (typeof s.player.sp !== 'number') {
       var spent = 0, sk;
       for (sk in s.skills) { if (s.skills.hasOwnProperty(sk)) { spent += s.skills[sk]; } }
@@ -163,7 +164,7 @@
       { id: 'jaci', name: 'Jaci', role: 'Pescadora', x: 8, z: 8, hx: 8, hz: 8, pal: { skin: [160, 112, 76], cloth: [52, 120, 150], hair: [26, 18, 14] }, st: 'idle', t: 1, yaw: 4, phase: 0, mv: 0, act: 0 },
       { id: 'kaua', name: 'Kauã', role: 'Caçador', x: -12, z: 7, hx: -12, hz: 7, pal: { skin: [140, 96, 64], cloth: [60, 120, 70], hair: [20, 14, 10] }, st: 'idle', t: 3, yaw: 1, phase: 0, mv: 0, act: 0 }
     ];
-    spawnWorkers(); spawnWarriors();
+    spawnWorkers(); spawnWarriors(); spawnTribes();
   }
   function workerPal(i) {
     var sk = D.SKIN_TONES[i % D.SKIN_TONES.length], cl = D.CLOTH_COLORS[(i * 2 + 1) % D.CLOTH_COLORS.length];
@@ -273,6 +274,13 @@
         if (sd2 < sr * sr) { var sd = Math.sqrt(sd2) || 0.001; x = s.x + sx / sd * sr; z = s.z + sz / sd * sr; }
       }
     }
+    var th = G.tribeStructs;
+    for (i = 0; i < th.length; i++) {
+      var hs = th[i], hr = (D.COLL[hs.type] || 0) + r;
+      if (hr <= r) { continue; }
+      var hx2 = x - hs.x, hz2 = z - hs.z, hd2 = hx2 * hx2 + hz2 * hz2;
+      if (hd2 < hr * hr) { var hd = Math.sqrt(hd2) || 0.001; x = hs.x + hx2 / hd * hr; z = hs.z + hz2 / hd * hr; }
+    }
     var lim = Wd.HS - 1.2;
     out.x = clamp(x, -lim, lim); out.z = clamp(z, -lim, lim);
   }
@@ -311,6 +319,11 @@
     st.stats.tools = (hasTool('axe') ? 1 : 0) + (hasTool('pick') ? 1 : 0);
     st.stats.tools2 = (hasTool('rod') ? 1 : 0) + (hasTool('hoe') ? 1 : 0);
     st.stats.warriors = st.warriors.length;
+    var hn = 0, hi, anyAlly = 0, tk;
+    for (hi = 0; hi < st.structs.length; hi++) { if (st.structs[hi].type === 'house' && st.structs[hi].prog >= 1) { hn++; } }
+    st.stats.houses = hn;
+    for (tk in st.tribes) { if (st.tribes.hasOwnProperty(tk) && st.tribes[tk].ally) { anyAlly = 1; } }
+    st.stats.alliance = anyAlly;
     if (!st.stats.river && Wd.riverDist(st.player.x, st.player.z) < 5) {
       st.stats.river = 1; G.ui.toast('Você chegou ao rio. A água é vida.'); G.addXp(10); G.ui.refresh();
     }
@@ -636,7 +649,7 @@
     var st = G.state, p = st.player;
     var t = st.time, wake = 7 * 60;
     growFarms(t < wake ? wake - t : 1440 - t + wake);
-    if (t < wake) { st.time = wake; } else { st.time = wake; st.day++; }
+    if (t < wake) { st.time = wake; } else { st.time = wake; st.day++; newDay(); }
     p.energy = 100; p.hp = Math.min(p.maxhp, p.hp + 35);
     p.food = Math.max(10, p.food - 12); p.water = Math.max(10, p.water - 12);
     st.stats.rest = 1; G.addXp(25);
@@ -954,6 +967,116 @@
   }
 
 
+
+  /* ------------------------------------------------------------------ povos vizinhos, comercio e alianca (Capitulo IV) */
+  function tribeSpot(t) {
+    var r, a, x, z;
+    for (r = 0; r <= 14; r += 2) {
+      for (a = 0; a < 12; a++) {
+        x = t.x + Math.cos(a * 0.5236) * r; z = t.z + Math.sin(a * 0.5236) * r;
+        if (Math.abs(x) > Wd.HS - 12 || Math.abs(z) > Wd.HS - 12) { continue; }
+        if (Wd.terrainAt(x, z) === TERR.WATER || Wd.riverDist(x, z) < 8) { continue; }
+        return { x: x, z: z };
+      }
+    }
+    return { x: t.x, z: t.z };
+  }
+  /* cria a aldeia de cada povo: moradias, fogueira e o cacique; limpa o mato ao redor */
+  function spawnTribes() {
+    var i, j, t, sp, h, ang;
+    G.tribeStructs = [];
+    for (i = 0; i < D.TRIBES.length; i++) {
+      t = D.TRIBES[i]; sp = tribeSpot(t);
+      t.cx = sp.x; t.cz = sp.z; // centro real (apos ajuste de terreno)
+      for (j = 0; j < G.world.res.length; j++) {
+        var o = G.world.res[j], dx = o.x - sp.x, dz = o.z - sp.z;
+        if (dx * dx + dz * dz < 8.5 * 8.5 && !(G.state.res[o.id])) { o.dead = true; }
+      }
+      for (j = 0; j < 3; j++) {
+        ang = j * 2.094 + i;
+        h = { type: 'house', x: sp.x + Math.cos(ang) * 5.2, z: sp.z + Math.sin(ang) * 5.2, rot: ang + 1.57, prog: 1 };
+        G.tribeStructs.push(h);
+      }
+      G.tribeStructs.push({ type: 'fire', x: sp.x, z: sp.z, rot: 0, prog: 1, lit: true });
+      G.npcs.push({ id: t.id, chief: true, tribe: t.tribe, name: t.name, role: t.tribe, x: sp.x + 1.6, z: sp.z + 1.2, hx: sp.x + 1.6, hz: sp.z + 1.2,
+        pal: { skin: D.SKIN_TONES[t.skin], cloth: t.cloth, cloth2: [235, 220, 170], hair: [22, 16, 12] }, st: 'idle', t: 2, yaw: 3, phase: 0, mv: 0, act: 0 });
+    }
+  }
+  G.tribe = function (id) {
+    var st = G.state;
+    if (!st.tribes[id]) { st.tribes[id] = { rel: 0, met: false, ally: false }; }
+    return st.tribes[id];
+  };
+  G.tribeDef = function (id) { for (var i = 0; i < D.TRIBES.length; i++) { if (D.TRIBES[i].id === id) { return D.TRIBES[i]; } } return null; };
+  G.meetTribe = function (id) {
+    var t = G.tribe(id);
+    if (!t.met) { t.met = true; G.state.stats.visit = 1; G.addXp(30); G.ui.toast('Você conheceu o ' + G.tribeDef(id).tribe + '.'); checkQuest(); G.save(false); }
+  };
+  G.giftCan = function (g) { return G.state.inv[g.item] >= g.n; };
+  G.giveGift = function (id, idx) {
+    var st = G.state, g = D.GIFTS[idx], t = G.tribe(id);
+    if (!g || !G.giftCan(g)) { G.ui.toast('Você não tem o suficiente para esse presente.'); return false; }
+    st.inv[g.item] -= g.n; t.rel = Math.min(100, t.rel + g.rel);
+    st.stats.gifts++; G.addXp(12);
+    G.ui.toast('Presente aceito. Confiança com o ' + G.tribeDef(id).tribe + ': ' + t.rel + '/100.');
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  function sellValue(id, o) { return G.tribe(id).ally ? Math.round(o.shells * 1.25) : o.shells; }
+  G.sellValue = sellValue;
+  G.sell = function (id, idx) {
+    var st = G.state, o = D.SELL[idx];
+    if (!o || st.inv[o.item] < o.n) { G.ui.toast('Você não tem ' + o.n + ' de ' + D.ITEMS[o.item].name.toLowerCase() + '.'); return false; }
+    var v = sellValue(id, o);
+    st.inv[o.item] -= o.n; st.inv.shell += v;
+    st.stats.sold++; G.tribe(id).rel = Math.min(100, G.tribe(id).rel + 2); G.addXp(8);
+    G.ui.toast('Troca feita: +' + v + ' colares de conchas.');
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  G.buy = function (id, idx) {
+    var st = G.state, o = D.BUY[idx];
+    if (!o || st.inv.shell < o.cost) { G.ui.toast('Faltam colares de conchas (' + (o ? o.cost : 0) + ').'); return false; }
+    st.inv.shell -= o.cost; st.inv[o.item] += o.n;
+    st.stats.sold++; G.tribe(id).rel = Math.min(100, G.tribe(id).rel + 2); G.addXp(6);
+    G.ui.toast('Comprado: ' + o.n + ' ' + D.ITEMS[o.item].name.toLowerCase() + '.');
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  G.allyWhy = function (id) {
+    var t = G.tribe(id);
+    if (t.ally) { return 'Já são aliados.'; }
+    if (t.rel < D.ALLY_REL) { return 'Falta confiança: ' + t.rel + '/' + D.ALLY_REL + '. Ofereça presentes e faça trocas.'; }
+    if (G.state.inv.shell < D.ALLY_COST) { return 'A aliança exige ' + D.ALLY_COST + ' colares de conchas como oferenda.'; }
+    return '';
+  };
+  G.proposeAlliance = function (id) {
+    var why = G.allyWhy(id), st = G.state;
+    if (why) { G.ui.toast(why); return false; }
+    st.inv.shell -= D.ALLY_COST; G.tribe(id).ally = true;
+    st.player.rep += 10; st.player.prestige += 5; G.addXp(80);
+    G.ui.toast('Aliança selada com o ' + G.tribeDef(id).tribe + '! Eles enviarão tributo todo dia.');
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  G.allyCount = function () { var n = 0, k; for (k in G.state.tribes) { if (G.state.tribes.hasOwnProperty(k) && G.state.tribes[k].ally) { n++; } } return n; };
+  /* a cada novo dia, aliados enviam tributo */
+  function newDay() {
+    var n = G.allyCount();
+    if (n > 0 && G.state.inv) {
+      G.state.inv.shell += n * D.ALLY_TRIBUTE;
+      G.ui.toast('Tributo dos aliados: +' + (n * D.ALLY_TRIBUTE) + ' colares de conchas.');
+    }
+  }
+  G.startQuest4 = function () {
+    var st = G.state;
+    if (st.quest.id === 'q_nacao') { return false; }
+    st.quest = { id: 'q_nacao', done: false };
+    G.ui.toast('Missão iniciada: Povos do rio. Procure os povos vizinhos (veja Mochila → Aldeia).');
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+
   /* ------------------------------------------------------------------ guerreiros e invasores (Capitulo III) */
   function warriorPal(i) {
     var sk = D.SKIN_TONES[(i + 1) % D.SKIN_TONES.length];
@@ -1148,7 +1271,7 @@
 
     /* tempo */
     st.time += dt * 4;
-    if (st.time >= 1440) { st.time -= 1440; st.day++; }
+    if (st.time >= 1440) { st.time -= 1440; st.day++; newDay(); }
 
     /* movimento */
     var inp = G.input, moving = false, speedNow = 0;

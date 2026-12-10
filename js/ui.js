@@ -194,13 +194,9 @@
         qh += '<li class="' + (o.done ? 'done' : '') + '">' + esc(o.t) + (o.target > 1 ? ' (' + o.cur + '/' + o.target + ')' : '') + '</li>';
       }
     } else {
-      if (qp.quest && qp.quest.id === 'q_abrigo') {
-        $('q-title').textContent = 'Capítulo I concluído';
-        qh = '<li class="done">Seu primeiro abrigo</li><li>Fale com a Anciã Yara para iniciar o Capítulo II.</li>';
-      } else {
-        $('q-title').textContent = 'Capítulo II concluído';
-        qh = '<li class="done">A primeira colheita</li><li>Os próximos capítulos chegarão nas próximas versões.</li>';
-      }
+      var qi = questIndex(), nx = D.CHAPTERS[qi + 1];
+      $('q-title').textContent = 'Capítulo ' + D.CHAPTERS[qi].n + ' concluído';
+      qh = '<li class="done">' + esc(qp.quest ? qp.quest.title : '') + '</li><li>' + (nx && nx.ready ? 'Fale com a Anciã Yara para iniciar o Capítulo ' + nx.n + '.' : 'Os próximos capítulos chegarão nas próximas versões.') + '</li>';
     }
     if (qh !== lastQuestHtml) { $('q-list').innerHTML = qh; lastQuestHtml = qh; }
 
@@ -275,6 +271,11 @@
 
   /* ---------- dialogos ---------- */
   var HINTS = {
+    visit: 'Há duas aldeias vizinhas: veja a direção e a distância em Mochila → Aldeia → Povos vizinhos.',
+    gifts: 'Converse com um cacique e escolha Presentear. Mandioca, peixe assado, carne assada, frutas e madeira agradam.',
+    sold: 'Converse com um cacique e escolha Vender ou Comprar.',
+    houses: 'Construa mais moradias até ter 3 prontas (use Construir nas paredes).',
+    alliance: 'Com confiança 60/100 e 8 colares de conchas, escolha Propor aliança com um cacique.',
     river: 'Siga o curso d\'água. Todo povo sábio constrói perto do rio, mas longe o bastante das cheias.',
     wood: 'As árvores dão madeira. Com as mãos, é lento; um machado de pedra faz toda a diferença.',
     stone: 'Pedras se encontram espalhadas e nas margens do rio. Uma picareta rende mais.',
@@ -298,6 +299,7 @@
   };
   function npcDialog(n) {
     if (n.worker || n.warrior) { openModal('village'); return; }
+    if (n.chief) { chiefDialog(n); return; }
     var st = G.state, qp = G.questProgress(), text = '', btns = [], i;
     if (n.id === 'yara') {
       if (!st.flags.metYara) {
@@ -309,8 +311,11 @@
       } else if (st.quest.id === 'q_colheita' && st.quest.done) {
         text = 'A aldeia tem comida e estoque. Mas ouço rumores: batedores de outros povos rondam a floresta. Uma comunidade rica precisa de quem a defenda, ' + st.name + '. Quer liderar nossos guerreiros?';
         btns.push({ t: 'Iniciar Capítulo III', fn: function () { G.startQuest3(); } });
+      } else if (st.quest.id === 'q_guerreiros' && st.quest.done) {
+        text = 'Você defendeu a aldeia e conduziu nossos guerreiros, ' + st.name + '. Mas guerreiros não bastam: uma nação se faz com amigos. Há povos ao longo do rio. Quer procurá-los e firmar alianças?';
+        btns.push({ t: 'Iniciar Capítulo IV', fn: function () { G.startQuest4(); } });
       } else if (st.quest.done) {
-        text = 'Você defendeu a aldeia e conduziu nossos guerreiros, ' + st.name + '. Chegará o dia em que várias aldeias formarão uma nação.';
+        text = 'Você uniu povos do rio em torno da nossa aldeia, ' + st.name + '. Isso é o começo de uma nação. Os tempos ainda trarão grandes mudanças.';
       } else {
         for (i = 0; i < qp.objs.length; i++) { if (!qp.objs[i].done) { text = HINTS[qp.quest.objectives[i].key]; break; } }
         text = 'Ainda falta algo, ' + st.name + '. ' + text;
@@ -322,6 +327,63 @@
     }
     btns.push({ t: 'Entendi', fn: function () {} });
     openDialog(n.name, text, btns);
+  }
+
+  /* ---------- caciques: presentear, comerciar, aliar ---------- */
+  /* direcao em relacao ao jogador: o mapa tem o norte para cima (z negativo) */
+  function compass(dx, dz) {
+    var th = 0.4, ns = dz < -Math.abs(dx) * th ? 'n' : (dz > Math.abs(dx) * th ? 's' : ''), ew = dx > Math.abs(dz) * th ? 'l' : (dx < -Math.abs(dz) * th ? 'o' : '');
+    var names = { n: 'norte', s: 'sul', l: 'leste', o: 'oeste', nl: 'nordeste', no: 'noroeste', sl: 'sudeste', so: 'sudoeste' };
+    return names[ns + ew] || 'perto';
+  }
+  /* posicao da missao atual na campanha (0 = Capitulo I) */
+  function questIndex() {
+    for (var i = 0; i < D.QUESTS.length; i++) { if (D.QUESTS[i].id === G.state.quest.id) { return i; } }
+    return 0;
+  }
+  function chiefDialog(n) {
+    var st = G.state, t;
+    G.meetTribe(n.id); t = G.tribe(n.id);
+    var text = t.ally ? 'Somos aliados, ' + st.name + '. As portas do ' + n.tribe + ' estão abertas e o preço justo é sempre o melhor para você.' :
+      (t.rel >= D.ALLY_REL ? 'Confio em você, ' + st.name + '. Quando quiser, podemos selar uma aliança.' :
+      (t.rel > 0 ? 'Bem-vindo de volta, ' + st.name + '. Quem traz presentes e negocia com justiça ganha a nossa confiança.' :
+      'Sou ' + n.name + ', do ' + n.tribe + '. Poucos estrangeiros chegam até aqui. O que traz você?'));
+    text += ' (Confiança: ' + t.rel + '/100)';
+    var btns = [
+      { t: 'Presentear', fn: function () { giftDialog(n); } },
+      { t: 'Vender mercadorias', fn: function () { sellDialog(n); } },
+      { t: 'Comprar', fn: function () { buyDialog(n); } }
+    ];
+    if (!t.ally) { btns.push({ t: 'Propor aliança', fn: function () { if (G.proposeAlliance(n.id)) { chiefDialog(n); } else { toast(G.allyWhy(n.id)); } } }); }
+    btns.push({ t: 'Despedir-se', fn: function () {} });
+    openDialog(n.name, text, btns);
+  }
+  function giftDialog(n) {
+    var btns = [], i, g;
+    for (i = 0; i < D.GIFTS.length; i++) {
+      g = D.GIFTS[i];
+      if (G.giftCan(g)) { (function (idx, gg) { btns.push({ t: 'Dar ' + gg.n + ' ' + D.ITEMS[gg.item].name + ' (+' + gg.rel + ')', fn: function () { G.giveGift(n.id, idx); giftDialog(n); } }); })(i, g); }
+    }
+    btns.push({ t: 'Voltar', fn: function () { chiefDialog(n); } });
+    openDialog(n.name, btns.length > 1 ? 'Um presente fortalece a confiança entre os povos. O que deseja oferecer?' : 'Você não tem nada que sirva de presente agora: mandioca, peixe ou carne assada, frutas ou madeira.', btns);
+  }
+  function sellDialog(n) {
+    var btns = [], i, o;
+    for (i = 0; i < D.SELL.length; i++) {
+      o = D.SELL[i];
+      if (G.state.inv[o.item] >= o.n) { (function (idx, oo) { btns.push({ t: 'Vender ' + oo.n + ' ' + D.ITEMS[oo.item].name + ' (+' + G.sellValue(n.id, oo) + ' colares)', fn: function () { G.sell(n.id, idx); sellDialog(n); } }); })(i, o); }
+    }
+    btns.push({ t: 'Voltar', fn: function () { chiefDialog(n); } });
+    openDialog(n.name, btns.length > 1 ? 'Troco colares de conchas por mercadorias. Você tem ' + G.state.inv.shell + ' colares.' : 'Você não tem mercadorias suficientes para trocar agora.', btns);
+  }
+  function buyDialog(n) {
+    var btns = [], i, o;
+    for (i = 0; i < D.BUY.length; i++) {
+      o = D.BUY[i];
+      (function (idx, oo) { btns.push({ t: 'Comprar ' + oo.n + ' ' + D.ITEMS[oo.item].name + ' (' + oo.cost + ' colares)', fn: function () { G.buy(n.id, idx); buyDialog(n); } }); })(i, o);
+    }
+    btns.push({ t: 'Voltar', fn: function () { chiefDialog(n); } });
+    openDialog(n.name, 'Você tem ' + G.state.inv.shell + ' colares de conchas. Ganhe mais vendendo mercadorias ou com o tributo de aliados.', btns);
   }
   function storageText(s) {
     var k, h = '', n = 0;
@@ -440,6 +502,12 @@
         body += '<div class="list-row"><div class="tx"><b>' + esc(wr.name) + '</b><div class="seg">' + btns + '</div></div><button class="btn" data-act="wfire" data-id="' + wr.id + '">Dispensar</button></div>';
       }
       body += '<div class="note">Dica: converse com um trabalhador para abrir este painel.</div>';
+      body += '<div class="sec">Povos vizinhos</div><div class="note">Aliados enviam ' + D.ALLY_TRIBUTE + ' colares de conchas por dia e pagam 25% a mais nas trocas. Você tem ' + st.inv.shell + ' colares.</div>';
+      for (i = 0; i < D.TRIBES.length; i++) {
+        var td = D.TRIBES[i], tr = G.tribe(td.id), tdx = (td.cx || td.x) - st.player.x, tdz = (td.cz || td.z) - st.player.z;
+        var dist = Math.round(Math.sqrt(tdx * tdx + tdz * tdz)), dir = compass(tdx, tdz);
+        body += '<div class="list-row"><div class="tx"><b>' + td.tribe + '</b> — ' + td.name + '<div>' + (tr.met ? 'Confiança ' + tr.rel + '/100' + (tr.ally ? ' · <span class="good">Aliados</span>' : '') : 'Ainda não visitado') + ' · a ' + dist + ' m a ' + dir + '</div></div></div>';
+      }
       var wwhy = G.canRecruit(), wv = st.warriors;
       body += '<div class="sec">Guerreiros: ' + wv.length + ' / ' + G.warriorCap() + '</div><div class="note">Cada campo de treino abriga 3 guerreiros (máx. ' + D.WARRIOR_MAX + '). Eles seguem você e atacam invasores e onças. Armar um guerreiro custa ' + costHtml(D.WARRIOR_COST) + '</div>';
       if (wwhy) { body += '<div class="note bad">' + wwhy + '</div>'; }
@@ -466,7 +534,13 @@
       body += '</ul><div class="note">Recompensa: ' + q.reward.xp + ' XP e itens. ' + q.reward.text + '</div>';
       body += '<div class="sec">Campanha principal</div>';
       for (i = 0; i < D.CHAPTERS.length; i++) {
-        body += '<div class="note" style="' + (D.CHAPTERS[i].ready ? 'color:#ffe9a8' : '') + '">Capítulo ' + D.CHAPTERS[i].n + ' — ' + D.CHAPTERS[i].name + (D.CHAPTERS[i].ready ? ((i === 0 && (st.quest.done || st.quest.id !== 'q_abrigo')) || (i === 1 && st.quest.done && st.quest.id === 'q_colheita') ? ' (concluído)' : (i === 1 && st.quest.id === 'q_abrigo' ? ' (disponível após o Capítulo I)' : ' (em andamento)')) : ' (em breve)') + '</div>';
+        var qi2 = questIndex(), cst;
+        if (!D.CHAPTERS[i].ready) { cst = ' (em breve)'; }
+        else if (i < qi2 || (i === qi2 && st.quest.done)) { cst = ' (concluído)'; }
+        else if (i === qi2) { cst = ' (em andamento)'; }
+        else if (i === qi2 + 1 && st.quest.done) { cst = ' (disponível: fale com a Anciã Yara)'; }
+        else { cst = ' (disponível após o Capítulo ' + D.CHAPTERS[i - 1].n + ')'; }
+        body += '<div class="note" style="' + (D.CHAPTERS[i].ready ? 'color:#ffe9a8' : '') + '">Capítulo ' + D.CHAPTERS[i].n + ' — ' + D.CHAPTERS[i].name + cst + '</div>';
       }
     } else if (modalTab === 'settings') {
       body = '<div class="sec">Qualidade gráfica</div><div class="seg">';

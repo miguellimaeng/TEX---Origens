@@ -423,6 +423,8 @@
     }
     var ss = st.structs;
     for (i = 0; i < ss.length; i++) { addItem(R.depthOf(ss[i].x, 1, ss[i].z) + (ss[i].type === 'farm' ? 3 : 0), K_STRUCT, ss[i], null); }
+    var ts = G.tribeStructs;
+    for (i = 0; i < ts.length; i++) { var tdx = ts[i].x - p.x, tdz = ts[i].z - p.z; if (tdx * tdx + tdz * tdz < 3600) { addItem(R.depthOf(ts[i].x, 1, ts[i].z), K_STRUCT, ts[i], null); } }
     for (i = 0; i < G.npcs.length; i++) { if (!(G.npcs[i].down > 0)) { addItem(R.depthOf(G.npcs[i].x, 1, G.npcs[i].z), K_NPC, G.npcs[i], null); } }
     for (i = 0; i < G.raiders.length; i++) { if (!G.raiders[i].dead) { addItem(R.depthOf(G.raiders[i].x, 1, G.raiders[i].z), K_NPC, G.raiders[i], null); } }
     for (i = 0; i < G.animals.length; i++) {
