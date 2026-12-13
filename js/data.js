@@ -233,7 +233,7 @@
   D.ECON = { upkeepUnits: 3, upkeepShell: 1, good: { N: 'berry', NE: 'manioc', CO: 'meat', SE: 'stone', S: 'wood' }, goodPerVal: 2 };
   /* dinastia, eventos e vitoria (Etapas 10 e 11) */
   D.DYN = { heirCost: { shell: 20, manioc: 10 }, maxHeirs: 3, heirPrestige: 1, eventChance: 0.3 };
-  D.MARRY = { cost: { shell: 12, manioc: 8 }, prest: 12, rep: 6, extraHeirs: 1, dailyPrest: 1 };
+  D.MARRY = { names: { itamar: 'Moema', tuira: 'Iara' }, cost: { shell: 12, manioc: 8 }, prest: 12, rep: 6, extraHeirs: 1, dailyPrest: 1 };
   D.GOALS = [
     { id: 'land', t: 'Dominar 8 territórios (conquistados + aliados)', need: 8 },
     { id: 'prest', t: 'Alcançar 120 de prestígio', need: 120 },

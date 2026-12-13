@@ -235,3 +235,10 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - `tests/marry.js`: 11/11 (regras, custos, efeitos, aba, migração). O botão no diálogo do líder foi conferido **só por leitura de código**, não clicado em teste; o prestígio diário não foi testado ao virar o dia.
 - Sucessão (herdeiro assumir quando o jogador cai) **não foi implementada**: nada muda ao desmaiar. O cônjuge não aparece como personagem no mundo.
 - Investigação da falha instável do acceptance: em 14 mundos novos, o alvo ao lado do arbusto sempre foi "coletar" (hipótese do cão/onça no alvo **não reproduzida**). Causa segue desconhecida.
+
+## Novidades da 0.24 — Cônjuge na aldeia e sucessão suave
+
+- Após o casamento, o **cônjuge** (Moema, do Povo do Alto Rio, ou Iara, do Povo da Serra) vive na aldeia, perto do início. Falar com ele(a) dá **Cuidados**: restaura vida, energia, fome e sede, **1 vez por dia**.
+- **Sucessão suave**: se você desmaia tendo pelo menos 1 herdeiro, ele assume a aldeia e você se recupera melhor (85% da vida, fome/sede ≥ 60) em vez de 60%/35. O contador `dynasty.successions` é salvo (saves antigos migram).
+- **Limite honesto:** não é sucessão de personagem (não se joga como o herdeiro, não há morte definitiva nem troca de protagonista). O herdeiro e o cônjuge não são personagens com aparência própria além de um humano genérico com as cores do povo.
+- `tests/marry.js`: 16/16 (inclui cônjuge, cuidados 1x/dia, sucessão). O diálogo do cônjuge foi conferido por leitura de código, não clicado.

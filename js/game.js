@@ -57,7 +57,7 @@
       stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0, met: 0, choice: 0, resolved: 0, conquered: 0, pois: 0, dog: 0 },
       quest: { id: 'q_abrigo', done: false },
       res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }, tribes: {}, techs: {}, war: { state: 'idle', left: 0 },
-      map: newMap(civ.id), pois: {}, dog: { has: false }, army: { lanc: 0, arq: 0, clav: 0 }, dynasty: { heirs: 0, events: 0, won: false, spouse: '' }
+      map: newMap(civ.id), pois: {}, dog: { has: false }, army: { lanc: 0, arq: 0, clav: 0 }, dynasty: { heirs: 0, events: 0, won: false, spouse: '', careDay: -1, successions: 0 }
     };
   }
 
@@ -121,7 +121,9 @@
     if (!s.dog) { s.dog = { has: false }; }
     if (typeof s.stats.dog !== 'number') { s.stats.dog = 0; }
     if (typeof s.stats.pois !== 'number') { s.stats.pois = 0; }
-    if (!s.dynasty) { s.dynasty = { heirs: 0, events: 0, won: false, spouse: '' }; }
+    if (!s.dynasty) { s.dynasty = { heirs: 0, events: 0, won: false, spouse: '', careDay: -1, successions: 0 }; }
+    if (typeof s.dynasty.careDay !== 'number') { s.dynasty.careDay = -1; }
+    if (typeof s.dynasty.successions !== 'number') { s.dynasty.successions = 0; }
     if (typeof s.dynasty.spouse !== 'string') { s.dynasty.spouse = ''; }
     if (!s.army) { s.army = { lanc: 0, arq: 0, clav: 0 }; }
     if (typeof s.stats.conquered !== 'number') { s.stats.conquered = 0; }
@@ -182,7 +184,7 @@
       { id: 'jaci', name: 'Jaci', role: 'Pescadora', x: 8, z: 8, hx: 8, hz: 8, pal: { skin: [160, 112, 76], cloth: [52, 120, 150], hair: [26, 18, 14] }, st: 'idle', t: 1, yaw: 4, phase: 0, mv: 0, act: 0 },
       { id: 'kaua', name: 'Kauã', role: 'Caçador', x: -12, z: 7, hx: -12, hz: 7, pal: { skin: [140, 96, 64], cloth: [60, 120, 70], hair: [20, 14, 10] }, st: 'idle', t: 3, yaw: 1, phase: 0, mv: 0, act: 0 }
     ];
-    spawnWorkers(); spawnWarriors(); spawnTribes(); spawnStrangers(); spawnPois(); spawnDog();
+    spawnWorkers(); spawnWarriors(); spawnTribes(); spawnStrangers(); spawnPois(); spawnDog(); G.spawnSpouse();
   }
   function workerPal(i) {
     var sk = D.SKIN_TONES[i % D.SKIN_TONES.length], cl = D.CLOTH_COLORS[(i * 2 + 1) % D.CLOTH_COLORS.length];
@@ -660,7 +662,10 @@
   };
   function faint() {
     var st = G.state, p = st.player;
-    p.hp = Math.round(p.maxhp * 0.6); p.food = Math.max(p.food, 35); p.water = Math.max(p.water, 35);
+    if (st.dynasty.heirs > 0) {   /* sucessao: o herdeiro assume a aldeia e cuida de voce */
+      p.hp = Math.round(p.maxhp * 0.85); p.food = Math.max(p.food, 60); p.water = Math.max(p.water, 60); st.dynasty.successions++;
+      G.ui.toast('Seu herdeiro assumiu a aldeia enquanto você se recuperava.');
+    } else { p.hp = Math.round(p.maxhp * 0.6); p.food = Math.max(p.food, 35); p.water = Math.max(p.water, 35); }
     p.x = Wd.START.x; p.z = Wd.START.z; G.act = null; G.build = null;
     st.time = (st.time + 240) % 1440;
     for (var i = 0; i < G.animals.length; i++) { if (G.animals[i].kind === 'jaguar') { G.animals[i].st = 'idle'; } }
@@ -1247,6 +1252,24 @@
     }
   }
   /* ---- dinastia, eventos e vitoria (Etapas 10-11) ---- */
+  /* o conjuge vive na aldeia (perto do inicio) apos o casamento */
+  G.spawnSpouse = function () {
+    var sp = G.state && G.state.dynasty && G.state.dynasty.spouse, i, td;
+    for (i = G.npcs.length - 1; i >= 0; i--) { if (G.npcs[i].spouse) { G.npcs.splice(i, 1); } }
+    if (!sp) { return; }
+    td = G.tribeDef(sp);
+    G.npcs.push({ id: 'spouse', spouse: true, name: D.MARRY.names[sp] || 'Cônjuge', role: 'Cônjuge · ' + (td ? td.tribe : ''), x: Wd.START.x + 3, z: Wd.START.z + 3, hx: Wd.START.x + 3, hz: Wd.START.z + 3,
+      pal: { skin: D.SKIN_TONES[(td && td.skin) || 1] || [150, 104, 72], cloth: (td && td.cloth) || [200, 150, 40], hair: [24, 16, 12] }, st: 'idle', t: 2, yaw: 1, phase: 0, mv: 0, act: 0 });
+  };
+  /* cuidados do conjuge: cura completa, uma vez por dia */
+  G.spouseCare = function () {
+    var st = G.state, p = st.player;
+    if (!st.dynasty.spouse) { return false; }
+    if (st.dynasty.careDay === st.day) { G.ui.toast('Hoje você já recebeu cuidados. Volte amanhã.'); return false; }
+    st.dynasty.careDay = st.day;
+    p.hp = p.maxhp; p.energy = Math.max(p.energy, 80); p.food = Math.max(p.food, 60); p.water = Math.max(p.water, 60);
+    G.ui.toast('Cuidados do cônjuge: vida, energia, fome e sede restauradas.'); G.ui.refresh(); G.save(false); return true;
+  };
   G.maxHeirs = function () { return D.DYN.maxHeirs + (G.state.dynasty.spouse ? D.MARRY.extraHeirs : 0); };
   /* casamento diplomatico com um povo aliado: +prestigio, +1 vaga de herdeiro e prestigio diario */
   G.marryWhy = function (id) {
@@ -1264,6 +1287,7 @@
     st.player.prestige += D.MARRY.prest; st.player.rep += D.MARRY.rep; G.addXp(80);
     if (G.sound) { G.sound('quest'); }
     G.ui.toast('Casamento selado com o ' + G.tribeDef(id).tribe + '! A dinastia ganha prestígio e uma vaga de herdeiro.');
+    G.spawnSpouse();
     G.checkVictory(); G.ui.refresh(); G.save(false); return true;
   };
   G.heirWhy = function () {

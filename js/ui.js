@@ -324,6 +324,7 @@
   function npcDialog(n) {
     if (n.worker || n.warrior) { openModal('village'); return; }
     if (n.chief) { chiefDialog(n); return; }
+    if (n.spouse) { openDialog(n.name, 'Estou orgulhoso(a) da nossa casa, ' + G.state.name + '. Descanse; cuido de você.', [{ t: 'Receber cuidados (1x ao dia)', fn: function () { G.spouseCare(); } }, { t: 'Voltar', fn: function () {} }]); return; }
     if (n.stranger) { strangerDialog(n); return; }
     var st = G.state, qp = G.questProgress(), text = '', btns = [], i;
     if (n.id === 'yara') {

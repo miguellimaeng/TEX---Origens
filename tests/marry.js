@@ -42,6 +42,17 @@ function check(n, ok, extra) { res.push(ok); console.log((ok ? 'PASS' : 'FAIL') 
   const err2 = await G(t => { const e = TEX.Game.importSave(t, 2); TEX.Game.loadGame(2); return e; }, sv);
   const sp2 = await G(() => TEX.Game.state.dynasty.spouse);
   check('Save com casamento preserva o cônjuge', err2 === '' && sp2 === 'itamar', sp2);
+  // cônjuge no mundo, cuidados, sucessão
+  const sx = await G(() => { const g = TEX.Game; const n = g.npcs.filter(x => x.spouse)[0]; return n ? { name: n.name, near: Math.hypot(n.x - TEX.World.START.x, n.z - TEX.World.START.z) } : null; });
+  check('Cônjuge aparece na aldeia após carregar o save', sx && sx.name === 'Moema' && sx.near < 8, JSON.stringify(sx));
+  const care = await G(() => { const g = TEX.Game, p = g.state.player; p.hp = 10; p.food = 5; const a = g.spouseCare(); const hp = p.hp, mx = p.maxhp; const b = g.spouseCare(); return { a, b, full: hp === mx }; });
+  check('Cuidados curam uma vez por dia', care.a === true && care.full && care.b === false, JSON.stringify(care));
+  await G(() => { TEX.Game.state.day++; });
+  check('No dia seguinte pode receber de novo', await G(() => { TEX.Game.state.player.hp = 5; return TEX.Game.spouseCare(); }));
+  const su = await G(() => { const g = TEX.Game, s = g.state; s.dynasty.heirs = 1; g.damagePlayer(9999); return { hp: s.player.hp / s.player.maxhp, succ: s.dynasty.successions }; });
+  check('Com herdeiro, desmaio vira sucessão (recupera 85%)', su.hp > 0.8 && su.succ === 1, JSON.stringify(su));
+  const su0 = await G(() => { const g = TEX.Game, s = g.state; s.dynasty.heirs = 0; g.damagePlayer(9999); return { hp: s.player.hp / s.player.maxhp, succ: s.dynasty.successions }; });
+  check('Sem herdeiro, recupera só 60%', su0.hp > 0.55 && su0.hp < 0.65 && su0.succ === 1, JSON.stringify(su0));
   check('Sem erros de página', errors.length === 0, errors.join(' | '));
   const ok = res.filter(Boolean).length; console.log(ok + '/' + res.length); await browser.close(); process.exit(ok === res.length ? 0 : 1);
 })();
