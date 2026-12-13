@@ -384,7 +384,17 @@
     /* restaura referencias (o array foi reordenado; as proximas chamadas reescrevem tudo) */
   }
 
+  function dogDraw(a) {
+    var c = Math.cos(a.yaw), s = Math.sin(a.yaw), sw = Math.sin(a.phase) * 0.7 * a.mv, i, q, col = a.stray ? C.cap : C.capHead;
+    function P(ox, oz) { return [a.x + ox * c + oz * s, a.z - ox * s + oz * c]; }
+    var legs = [[-0.1, 0.22, sw], [0.1, 0.22, -sw], [-0.1, -0.22, -sw], [0.1, -0.22, sw]];
+    for (i = 0; i < 4; i++) { q = P(legs[i][0], legs[i][1]); R.mesh(M.boxHang, q[0], 0.2, q[1], 0.07, 0.2, 0.07, a.yaw, legs[i][2], col, 1); }
+    R.mesh(M.boxUp, a.x, 0.2, a.z, 0.24, 0.22, 0.58, a.yaw, 0, col, 1);
+    q = P(0, 0.38); R.mesh(M.boxUp, q[0], 0.3, q[1], 0.18, 0.18, 0.2, a.yaw, 0, col, 1);
+    q = P(0, -0.34); R.mesh(M.boxUp, q[0], 0.3, q[1], 0.06, 0.06, 0.22, a.yaw, 0, C.dark, 1);
+  }
   function animal(a) {
+    if (a.dog) { dogDraw(a); return; }
     var c = Math.cos(a.yaw), s = Math.sin(a.yaw), sw = Math.sin(a.phase) * 0.7 * a.mv;
     var cap = a.kind === 'capybara', sh = a.flash > 0 ? 1.7 : 1;
     var bob = Math.abs(Math.sin(a.phase)) * 0.03 * a.mv;
@@ -506,6 +516,8 @@
       var an = G.animals[i];
       if (!an.dead) { addItem(R.depthOf(an.x, 1, an.z), K_ANIMAL, an, null); }
     }
+    if (G.dog) { addItem(R.depthOf(G.dog.x, 1, G.dog.z), K_ANIMAL, G.dog, null); }
+    if (G.stray) { addItem(R.depthOf(G.stray.x, 1, G.stray.z), K_ANIMAL, G.stray, null); }
     if (!G.demo) { addItem(R.depthOf(p.x, 1, p.z), K_PLAYER, p, null); }
     if (G.build) { addItem(R.depthOf(G.build.x, 1, G.build.z), 7, G.build, null); }
 

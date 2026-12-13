@@ -194,3 +194,11 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - **Pesca**: +15% de chance ao amanhecer (5h–8h) e entardecer (17h–19h); uma fruta silvestre como isca (+12%, consome 1); 8% de captura rara — **Tucunaré dourado** (3 peixes + 2–4 conchas, 30 XP).
 - **Caça**: nova **Anta** (4 no mundo): 70 de vida, 6 de carne, 60 XP, foge como a capivara (modelo maior e escuro). Renasce como anta.
 - `tests/hunt.js`: 7/7. Regressão completa anterior passou. Só Chromium de computador; balanceamento não validado. O abate da anta em si não tem teste automático dedicado (reusa o fluxo da capivara).
+
+## Novidades da 0.18 — Cão companheiro e furtividade
+
+- **Cão vira-lata** a 34–52 m do início (posição fixa por semente). Ofereça carne (crua ou assada) para ele confiar e passar a te acompanhar; entra no save (saves antigos migram).
+- O cão **avisa** (“Au! Au!”) quando há inimigo hostil a até 16 m e **morde** invasores/animais hostis a até 9 m do jogador (5 de dano a cada 1,1 s). Ele é invulnerável nesta versão e teleporta até você se ficar a mais de 40 m.
+- **Furtividade automática**: parado ou andando (sem correr) a menos de 2,3 m de árvore, palmeira ou arbusto, o jogador fica “Escondido”: o alcance de detecção das onças cai para 40% e uma onça já em perseguição perde o rastro a mais de 4 m. **Vale só para animais**; invasores de ataques seguem a base e não são afetados.
+- Parâmetros em `D.DOG`. `tests/dog.js`: 11/11 (o teste de save só confirma que o save com cão é importável, não que o cão volta na posição).
+- Só Chromium de computador; balanceamento e visual do cão (blocos simples) não avaliados em celular.

@@ -54,10 +54,10 @@
       player: { x: Wd.START.x, z: Wd.START.z, yaw: 0.8, hp: maxhp, maxhp: maxhp, food: 80, water: 80, energy: 100, xp: 0, level: 1, rep: 0, prestige: 0, sp: 0 }, skills: {},
       attrs: attrs, inv: defaultInv(),
       time: 7 * 60, day: 1,
-      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0, met: 0, choice: 0, resolved: 0, conquered: 0, pois: 0 },
+      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0, met: 0, choice: 0, resolved: 0, conquered: 0, pois: 0, dog: 0 },
       quest: { id: 'q_abrigo', done: false },
       res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }, tribes: {}, techs: {}, war: { state: 'idle', left: 0 },
-      map: newMap(civ.id), pois: {}, army: { lanc: 0, arq: 0, clav: 0 }, dynasty: { heirs: 0, events: 0, won: false }
+      map: newMap(civ.id), pois: {}, dog: { has: false }, army: { lanc: 0, arq: 0, clav: 0 }, dynasty: { heirs: 0, events: 0, won: false }
     };
   }
 
@@ -118,6 +118,8 @@
     if (!s.map) { s.map = newMap(s.civ); }
     if (!s.map.owned) { s.map.owned = {}; }
     if (!s.pois) { s.pois = {}; }
+    if (!s.dog) { s.dog = { has: false }; }
+    if (typeof s.stats.dog !== 'number') { s.stats.dog = 0; }
     if (typeof s.stats.pois !== 'number') { s.stats.pois = 0; }
     if (!s.dynasty) { s.dynasty = { heirs: 0, events: 0, won: false }; }
     if (!s.army) { s.army = { lanc: 0, arq: 0, clav: 0 }; }
@@ -179,7 +181,7 @@
       { id: 'jaci', name: 'Jaci', role: 'Pescadora', x: 8, z: 8, hx: 8, hz: 8, pal: { skin: [160, 112, 76], cloth: [52, 120, 150], hair: [26, 18, 14] }, st: 'idle', t: 1, yaw: 4, phase: 0, mv: 0, act: 0 },
       { id: 'kaua', name: 'Kauã', role: 'Caçador', x: -12, z: 7, hx: -12, hz: 7, pal: { skin: [140, 96, 64], cloth: [60, 120, 70], hair: [20, 14, 10] }, st: 'idle', t: 3, yaw: 1, phase: 0, mv: 0, act: 0 }
     ];
-    spawnWorkers(); spawnWarriors(); spawnTribes(); spawnStrangers(); spawnPois();
+    spawnWorkers(); spawnWarriors(); spawnTribes(); spawnStrangers(); spawnPois(); spawnDog();
   }
   function workerPal(i) {
     var sk = D.SKIN_TONES[i % D.SKIN_TONES.length], cl = D.CLOTH_COLORS[(i * 2 + 1) % D.CLOTH_COLORS.length];
@@ -474,6 +476,9 @@
         break;
       case 'poi':
         G.lootPoi(tg.ref);
+        break;
+      case 'dog':
+        G.adoptDog();
         break;
       case 'npc':
         faceTo(tg.ref.x, tg.ref.z);
@@ -803,6 +808,10 @@
       var po = G.pois[i], pdx = po.x - p.x, pdz = po.z - p.z, pd = Math.sqrt(pdx * pdx + pdz * pdz);
       if (!G.poiLooted(po.id) && pd < 3.2 && pd - 1.0 < bestScore) { best = { kind: 'poi', ref: po, label: 'Vasculhar: ' + D.POI.names[po.kind], icon: 'bag' }; bestScore = pd - 1.0; }
     }
+    if (G.stray) {
+      var sdx = G.stray.x - p.x, sdz = G.stray.z - p.z, sd = Math.sqrt(sdx * sdx + sdz * sdz);
+      if (sd < 3 && sd - 1.0 < bestScore) { best = { kind: 'dog', ref: G.stray, label: 'Oferecer carne ao cão', icon: 'meat' }; bestScore = sd - 1.0; }
+    }
     for (i = 0; i < G.npcs.length; i++) {
       var n = G.npcs[i], ndx = n.x - p.x, ndz = n.z - p.z, nd = Math.sqrt(ndx * ndx + ndz * ndz);
       if (nd < 2.6 && nd - 0.6 < bestScore) { best = { kind: 'npc', ref: n, label: 'Conversar', icon: 'talk' }; bestScore = nd - 0.6; }
@@ -991,6 +1000,8 @@
     } else {
       var night = G.isNight();
       var aggro = night ? 13 : 8;
+      if (G.hidden) { aggro *= D.DOG.hideAggro; }
+      if (a.st === 'chase' && G.hidden && d > D.DOG.loseDist) { a.st = 'idle'; a.t = 3; }
       if (a.hp < a.maxhp * 0.25) { a.st = 'flee'; }
       if (a.st === 'chase') {
         if (d > aggro + 8) { a.st = 'idle'; a.t = 3; }
@@ -1059,6 +1070,68 @@
         G.animals.push(an);
       }
     }
+  }
+
+  /* ------------------------------------------------------------------ cao companheiro e furtividade (v0.18) */
+  function newDog(x, z, stray) { return { dog: true, stray: !!stray, x: x, z: z, yaw: 0, phase: 0, mv: 0, flash: 0, atk: 0, bark: 0, t: 0, tx: x, tz: z }; }
+  function spawnDog() {
+    var st = G.state, rnd = T.rng((st.seed || 1337) + 7777), i, a, r, x, z;
+    G.dog = null; G.stray = null; G.hidden = false;
+    if (st.dog && st.dog.has) { G.dog = newDog(st.player.x + 1.5, st.player.z + 1.5, false); return; }
+    for (i = 0; i < 300; i++) {
+      a = rnd() * 6.2832; r = D.DOG.strayMin + rnd() * (D.DOG.strayMax - D.DOG.strayMin);
+      x = Wd.START.x + Math.cos(a) * r; z = Wd.START.z + Math.sin(a) * r;
+      if (Math.abs(x) > Wd.HS - 8 || Math.abs(z) > Wd.HS - 8) { continue; }
+      if (Wd.terrainAt(x, z) === TERR.WATER || Wd.riverDist(x, z) < 3) { continue; }
+      G.stray = newDog(x, z, true); return;
+    }
+  }
+  G.adoptDog = function () {
+    var st = G.state;
+    if (!G.stray || (st.dog && st.dog.has)) { return false; }
+    if (!(st.inv.meat > 0 || st.inv.cooked > 0)) { G.ui.toast('O cão desconfia. Leve carne para ganhar a confiança dele.'); return false; }
+    if (st.inv.meat > 0) { st.inv.meat--; } else { st.inv.cooked--; }
+    st.dog = { has: true }; st.stats.dog = 1;
+    G.dog = newDog(G.stray.x, G.stray.z, false); G.stray = null;
+    G.addXp(25); G.ui.toast('O cão confiou em você e agora o acompanha! Ele avisa e ataca perigos.');
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  /* oculto = nao esta correndo e ha arvore/arbusto/palmeira a menos de D.DOG.hideRadius */
+  function computeHidden() {
+    var p = G.state.player, rs = G.world.res, i, r, dx, dz, R2 = D.DOG.hideRadius * D.DOG.hideRadius;
+    if (G.input && G.input.run && p.energy > 6) { return false; }
+    for (i = 0; i < rs.length; i++) {
+      r = rs[i];
+      if (r.dead || r.type === 'rock') { continue; }
+      dx = r.x - p.x; if (dx > 3 || dx < -3) { continue; }
+      dz = r.z - p.z;
+      if (dx * dx + dz * dz <= R2) { return true; }
+    }
+    return false;
+  }
+  function updateDog(dt) {
+    var d = G.dog, p = G.state.player, dx, dz, dist, near, tg, i;
+    G.hideT = (G.hideT || 0) - dt;
+    if (G.hideT <= 0) {
+      G.hideT = 0.25;
+      var h = computeHidden();
+      if (h !== G.hidden) { G.hidden = h; floater(p.x, 2.6, p.z, h ? 'Escondido' : 'Visível', h ? '#9be37a' : '#ddd'); }
+    }
+    if (G.stray) { G.stray.mv = 0; }
+    if (!d) { return; }
+    d.mv = 0; if (d.atk > 0) { d.atk -= dt; } if (d.bark > 0) { d.bark -= dt; }
+    dx = p.x - d.x; dz = p.z - d.z; dist = Math.sqrt(dx * dx + dz * dz);
+    if (dist > 40) { d.x = p.x + 1.5; d.z = p.z + 1.5; return; }
+    near = enemiesNear(p.x, p.z, D.DOG.alertRange);
+    if (near.length && d.bark <= 0) { d.bark = 9; floater(d.x, 1.2, d.z, 'Au! Au!', '#ffe9a8'); G.ui.toast('O cão rosna: perigo por perto!'); }
+    tg = null;
+    for (i = 0; i < near.length; i++) { if (near[i].d < D.DOG.fightRange * D.DOG.fightRange) { tg = near[i]; break; } }
+    if (tg) {
+      var e = tg.raider || tg.animal, ex = e.x - d.x, ez = e.z - d.z, edd = Math.sqrt(ex * ex + ez * ez);
+      if (edd > 1.3) { moveEntity(d, e.x, e.z, 5.4, dt, 0.3); }
+      else { d.yaw = Math.atan2(ex, ez); if (d.atk <= 0) { d.atk = D.DOG.biteEvery; hurtEnemy(tg, D.DOG.bite); } }
+    } else if (dist > 3) { moveEntity(d, p.x, p.z, dist > 8 ? 5.6 : 3.4, dt, 0.3); }
   }
   G.poiLooted = function (id) { return !!(G.state.pois && G.state.pois[id]); };
   G.lootPoi = function (o) {
@@ -1863,6 +1936,7 @@
     updateRaid(dt);
     for (i = 0; i < G.raiders.length; i++) { if (!G.raiders[i].dead) { updateRaider(G.raiders[i], dt); } }
     updateDefenses(dt);
+    updateDog(dt);
     for (i = 0; i < G.animals.length; i++) {
       var an = G.animals[i];
       if (an.dead) {
