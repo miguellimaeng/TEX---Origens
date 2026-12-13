@@ -464,7 +464,8 @@
   S.draw = function (t) {
     var st = G.state, p = st.player, ctx = R.ctx, i, W = R.W, H = R.H;
     updateEnv();
-    R.setCamera(G.cam.x, 1.4, G.cam.z, G.cam.yaw, G.cam.pitch, G.cam.dist);
+    if (G.fpv && !G.demo) { R.setCamera(G.cam.x, 1.62, G.cam.z, G.cam.yaw, G.cam.pitch, 0.02); }
+    else { R.setCamera(G.cam.x, 1.4, G.cam.z, G.cam.yaw, G.cam.pitch, G.cam.dist); }
     R.stats.faces = 0;
     R.sky();
 
@@ -518,7 +519,7 @@
     }
     if (G.dog) { addItem(R.depthOf(G.dog.x, 1, G.dog.z), K_ANIMAL, G.dog, null); }
     if (G.stray) { addItem(R.depthOf(G.stray.x, 1, G.stray.z), K_ANIMAL, G.stray, null); }
-    if (!G.demo) { addItem(R.depthOf(p.x, 1, p.z), K_PLAYER, p, null); }
+    if (!G.demo && !(G.fpv)) { addItem(R.depthOf(p.x, 1, p.z), K_PLAYER, p, null); }
     if (G.build) { addItem(R.depthOf(G.build.x, 1, G.build.z), 7, G.build, null); }
 
     /* sombras */

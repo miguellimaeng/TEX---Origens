@@ -198,7 +198,14 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 ## Novidades da 0.18 — Cão companheiro e furtividade
 
 - **Cão vira-lata** a 34–52 m do início (posição fixa por semente). Ofereça carne (crua ou assada) para ele confiar e passar a te acompanhar; entra no save (saves antigos migram).
-- O cão **avisa** (“Au! Au!”) quando há inimigo hostil a até 16 m e **morde** invasores/animais hostis a até 9 m do jogador (5 de dano a cada 1,1 s). Ele é invulnerável nesta versão e teleporta até você se ficar a mais de 40 m.
+- O cão **avisa** (“Au! Au!”) quando há inimigo hostil a até 16 m e **morde** invasores/animais hostis a até 9 m do jogador (5 de dano a cada 1,1 s). Ele é invulnerável nesta versão e reaparece ao seu lado se ficar a mais de 20 m.
 - **Furtividade automática**: parado ou andando (sem correr) a menos de 2,3 m de árvore, palmeira ou arbusto, o jogador fica “Escondido”: o alcance de detecção das onças cai para 40% e uma onça já em perseguição perde o rastro a mais de 4 m. **Vale só para animais**; invasores de ataques seguem a base e não são afetados.
 - Parâmetros em `D.DOG`. `tests/dog.js`: 11/11 (o teste de save só confirma que o save com cão é importável, não que o cão volta na posição).
 - Só Chromium de computador; balanceamento e visual do cão (blocos simples) não avaliados em celular.
+
+## Novidades da 0.19 — Câmera em 1ª pessoa (opcional)
+
+- Ajustes → Câmera: **3ª pessoa** (padrão) ou **1ª pessoa**; no computador, a tecla **V** alterna. A escolha fica salva.
+- Na 1ª pessoa a câmera fica nos olhos do jogador (1,62 m), o corpo não é desenhado, arrastar a tela olha em volta (inclusive para cima) e o jogador sempre encara o ponto de mira, então atacar/interagir segue o olhar.
+- Limitações: o corpo e a arma/ferramenta em mãos não são desenhados; objetos a menos de 0,6 m somem por corte de proximidade; o joystick move relativo à câmera. Testado só em Chromium de computador (`tests/fpv.js` 8/8); **não** testado em toque real nem em iOS 10. O desempenho em 1ª pessoa em celular não foi medido.
+- **Gráficos**: ainda sem melhorias de qualidade visual nesta versão.

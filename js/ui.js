@@ -10,7 +10,7 @@
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  var settings = { quality: null, fps: false };
+  var settings = { quality: null, fps: false, fpv: false };
   var screenName = 'title';
   var modalOpen = false, dialogOpen = false, modalTab = 'inv';
   var dialogActions = [];
@@ -55,13 +55,20 @@
   /* ---------- configuracoes ---------- */
   function loadSettings() {
     var raw = T.store.get('texorigins_settings');
-    try { if (raw) { var s = JSON.parse(raw); if (s) { settings.quality = s.quality || null; settings.fps = !!s.fps; } } } catch (e) { /* padrao */ }
+    try { if (raw) { var s = JSON.parse(raw); if (s) { settings.quality = s.quality || null; settings.fps = !!s.fps; settings.fpv = !!s.fpv; } } } catch (e) { /* padrao */ }
     if (!settings.quality || !S.QUALITY[settings.quality]) {
       if (T.caps.legacy) { settings.quality = 'legacy'; }
       else if (!T.caps.touch && T.caps.cores >= 6) { settings.quality = 'advanced'; }
       else { settings.quality = 'balanced'; }
     }
   }
+  function setFpv(on) {
+    settings.fpv = !!on; G.fpv = settings.fpv;
+    if (G.fpv) { G.cam.pitch = clamp(G.cam.pitch, -0.6, 0.9); G.cam.pitch = 0.05; }
+    else { G.cam.pitch = 0.62; }
+    saveSettings();
+  }
+  G.pitchRange = function () { return G.fpv ? [-0.6, 0.9] : [0.25, 1.2]; };
   function saveSettings() { T.store.set('texorigins_settings', JSON.stringify(settings)); }
   function applyQuality(id) {
     settings.quality = id; S.setQuality(id); saveSettings(); resize();
@@ -715,6 +722,7 @@
       body = '<div class="sec">Qualidade gráfica</div><div class="seg">';
       for (var qk in S.QUALITY) { if (S.QUALITY.hasOwnProperty(qk)) { body += '<button class="btn' + (settings.quality === qk ? ' sel' : '') + '" data-act="quality" data-id="' + qk + '">' + S.QUALITY[qk].name + '</button>'; } }
       body += '</div><div class="note">Legado: para iPad/iPhone antigos. Equilibrado: celulares e tablets atuais. Avançado: computadores.</div>';
+      body += '<div class="sec">Câmera</div><div class="seg"><button class="btn' + (!settings.fpv ? ' sel' : '') + '" data-act="cam" data-id="3">3ª pessoa</button><button class="btn' + (settings.fpv ? ' sel' : '') + '" data-act="cam" data-id="1">1ª pessoa</button></div><div class="note">Na 1ª pessoa, arraste para olhar em volta. No computador, a tecla V alterna.</div>';
       body += '<div class="sec">Exibição</div><div class="seg"><button class="btn" data-act="fps">' + (settings.fps ? 'Ocultar' : 'Mostrar') + ' FPS</button><button class="btn" data-act="fullscreen">Tela cheia</button></div>';
       body += '<div class="note">No iPhone/iPad, use Compartilhar → "Adicionar à Tela de Início" para abrir em tela cheia.</div>';
       if (playing) {
@@ -794,6 +802,7 @@
       case 'wardismiss': G.dismissWarrior(parseInt(id, 10)); renderModal(); break;
       case 'build': closeModal(); G.startBuild(id); hudDirty = true; break;
       case 'quality': applyQuality(id); renderModal(); break;
+      case 'cam': setFpv(id === '1'); renderModal(); break;
       case 'fps': settings.fps = !settings.fps; saveSettings(); T.setCls($('fps'), 'hidden', !settings.fps); renderModal(); break;
       case 'fullscreen': goFullscreen(); break;
       case 'savenow': G.save(true); break;
@@ -852,6 +861,7 @@
         return;
       }
       if (!playing() || modalOpen || dialogOpen) { return; }
+      if (k === 86) { setFpv(!G.fpv); G.ui.toast(G.fpv ? 'Câmera: 1ª pessoa' : 'Câmera: 3ª pessoa'); return; }
       if (k === 69) { G.input.interact = true; G.interact(!!e.repeat); }
       if (k === 70 || k === 32) { G.input.attack = true; G.attack(); e.preventDefault(); }
       if (k === 16) { G.input.run = true; }
@@ -880,8 +890,9 @@
     var cam = G.cam;
     if (keys[37]) { cam.yaw += dt * 1.9; }
     if (keys[39]) { cam.yaw -= dt * 1.9; }
-    if (keys[38]) { cam.pitch = clamp(cam.pitch - dt * 1.0, 0.25, 1.2); }
-    if (keys[40]) { cam.pitch = clamp(cam.pitch + dt * 1.0, 0.25, 1.2); }
+    var prk = G.pitchRange();
+    if (keys[38]) { cam.pitch = clamp(cam.pitch - dt * 1.0, prk[0], prk[1]); }
+    if (keys[40]) { cam.pitch = clamp(cam.pitch + dt * 1.0, prk[0], prk[1]); }
   }
 
   /* ---------- entrada: joystick ---------- */
@@ -925,7 +936,7 @@
     var cv = $('view'), touches = {}, count = 0, pinch0 = 0, dist0 = 9, mouseDown = false, lx = 0, ly = 0;
     function rot(dx, dy) {
       G.cam.yaw -= dx * 0.0085;
-      G.cam.pitch = clamp(G.cam.pitch + dy * 0.005, 0.25, 1.2);
+      var pr = G.pitchRange(); G.cam.pitch = clamp(G.cam.pitch + dy * 0.005, pr[0], pr[1]);
     }
     cv.addEventListener('touchstart', function (e) {
       e.preventDefault();
@@ -943,7 +954,7 @@
       if (ids.length >= 2) {
         for (var j = 0; j < e.changedTouches.length; j++) { var tt = e.changedTouches[j]; if (touches[tt.identifier]) { touches[tt.identifier].x = tt.clientX; touches[tt.identifier].y = tt.clientY; } }
         var d = Math.sqrt(Math.pow(touches[ids[0]].x - touches[ids[1]].x, 2) + Math.pow(touches[ids[0]].y - touches[ids[1]].y, 2));
-        if (pinch0 > 10) { G.cam.dist = clamp(dist0 * pinch0 / Math.max(10, d), 5, 16); }
+        if (pinch0 > 10 && !G.fpv) { G.cam.dist = clamp(dist0 * pinch0 / Math.max(10, d), 5, 16); }
       } else {
         for (var i = 0; i < e.changedTouches.length; i++) {
           var t = e.changedTouches[i], o = touches[t.identifier];
@@ -962,7 +973,7 @@
     document.addEventListener('mousemove', function (e) { if (mouseDown && playing() && !modalOpen) { rot(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; } }, false);
     document.addEventListener('mouseup', function () { mouseDown = false; }, false);
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); }, false);
-    cv.addEventListener('wheel', function (e) { e.preventDefault(); if (playing()) { G.cam.dist = clamp(G.cam.dist + (e.deltaY > 0 ? 0.8 : -0.8), 5, 16); } }, false);
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); if (playing() && !G.fpv) { G.cam.dist = clamp(G.cam.dist + (e.deltaY > 0 ? 0.8 : -0.8), 5, 16); } }, false);
   }
 
   /* ---------- ligacao de botoes ---------- */
@@ -1102,7 +1113,7 @@
   function boot() {
     loadSettings();
     R.init($('view'));
-    S.setQuality(settings.quality);
+    S.setQuality(settings.quality); G.fpv = settings.fpv; if (G.fpv) { G.cam.pitch = 0.05; }
     G.startDemo();
     bindButtons(); bindKeyboard(); bindJoystick(); bindCamera();
     window.addEventListener('resize', resize, false);

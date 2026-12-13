@@ -1,0 +1,33 @@
+const { chromium } = require('playwright');
+const res = [];
+function check(n, ok, extra) { res.push(ok); console.log((ok ? 'PASS' : 'FAIL') + ' ' + n + (extra ? ' — ' + extra : '')); }
+(async () => {
+  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  const page = await (await browser.newContext({ viewport: { width: 800, height: 360 } })).newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const G = (fn, a) => page.evaluate(fn, a);
+  await page.goto((process.env.BASE || 'http://localhost:8765') + '/index.html'); await page.waitForTimeout(600);
+  await page.click('#m-new'); await page.click('[data-act="slot-new"][data-i="1"]'); await page.click('#create-go'); await page.waitForTimeout(600);
+  await page.screenshot({ path: (process.argv[2] || '/tmp/shots') + '/fpv_tpv.png' });
+  await page.keyboard.press('v'); await page.waitForTimeout(500);
+  const a = await G(() => ({ fpv: TEX.Game.fpv, cam: TEX.Render.cam.x === undefined ? null : [TEX.Render.cam.x - TEX.Game.state.player.x, TEX.Render.cam.y, TEX.Render.cam.z - TEX.Game.state.player.z] }));
+  check('Tecla V ativa 1ª pessoa', a.fpv === true, JSON.stringify(a));
+  check('Câmera nos olhos do jogador (≈1,6 m, sobre o jogador)', a.cam && Math.abs(a.cam[1] - 1.62) < 0.1 && Math.hypot(a.cam[0], a.cam[2]) < 0.2, JSON.stringify(a.cam));
+  await page.screenshot({ path: (process.argv[2] || '/tmp/shots') + '/fpv_on.png' });
+  const look = await G(() => { const g = TEX.Game; g.cam.pitch = -5; return 0; });
+  await G(() => { const g = TEX.Game, y0 = g.cam.yaw; g.cam.yaw = y0 + 1; for (let i = 0; i < 5; i++) g.update(0.05); return 0; });
+  const yawOk = await G(() => { const g = TEX.Game, d = g.state.player.yaw - (g.cam.yaw + Math.PI); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 0.01; });
+  check('Jogador olha para onde a câmera aponta (ataque/interação)', yawOk);
+  const pr = await G(() => TEX.Game.pitchRange());
+  check('Pode olhar para cima na 1ª pessoa', pr[0] < 0, JSON.stringify(pr));
+  await page.mouse.move(400, 180); await page.mouse.down(); await page.mouse.move(430, 120, { steps: 5 }); await page.mouse.up();
+  const pitch = await G(() => TEX.Game.cam.pitch);
+  check('Arrastar muda o olhar, dentro dos limites', pitch >= -0.6 && pitch <= 0.9, String(pitch));
+  const saved = await G(() => JSON.parse(localStorage.getItem('texorigins_settings')).fpv);
+  check('Escolha fica salva', saved === true);
+  await page.keyboard.press('v'); await page.waitForTimeout(300);
+  const b = await G(() => ({ fpv: TEX.Game.fpv, pitch: TEX.Game.cam.pitch }));
+  check('V volta para 3ª pessoa', b.fpv === false && b.pitch > 0.25, JSON.stringify(b));
+  check('Sem erros de página', errors.length === 0, errors.join(' | '));
+  const ok = res.filter(Boolean).length; console.log(ok + '/' + res.length); await browser.close(); process.exit(ok === res.length ? 0 : 1);
+})();

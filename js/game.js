@@ -165,7 +165,7 @@
     }
     G.act = null; G.build = null; G.target = null; G.fade = null; G.floaters = [];
     G.input.ix = 0; G.input.iy = 0;
-    G.cam.yaw = 0.5; G.cam.pitch = 0.62; G.cam.dist = 9.5;
+    G.cam.yaw = 0.5; G.cam.pitch = G.fpv ? 0.05 : 0.62; G.cam.dist = 9.5;
     G.cam.x = st.player.x; G.cam.z = st.player.z;
     spawnNpcs(); spawnAnimals(); spawnRaiders();
     G.running = true;
@@ -1122,7 +1122,7 @@
     if (!d) { return; }
     d.mv = 0; if (d.atk > 0) { d.atk -= dt; } if (d.bark > 0) { d.bark -= dt; }
     dx = p.x - d.x; dz = p.z - d.z; dist = Math.sqrt(dx * dx + dz * dz);
-    if (dist > 40) { d.x = p.x + 1.5; d.z = p.z + 1.5; return; }
+    if (dist > 20) { d.x = p.x + 1.5; d.z = p.z + 1.5; return; }
     near = enemiesNear(p.x, p.z, D.DOG.alertRange);
     if (near.length && d.bark <= 0) { d.bark = 9; floater(d.x, 1.2, d.z, 'Au! Au!', '#ffe9a8'); G.ui.toast('O cão rosna: perigo por perto!'); }
     tg = null;
@@ -1874,6 +1874,8 @@
     var mvT = moving ? Math.min(1, speedNow / 3.2) : 0;
     G.pAnim.mv += (mvT - G.pAnim.mv) * Math.min(1, dt * 10);
 
+    /* 1a pessoa: o jogador sempre olha para onde a camera aponta */
+    if (G.fpv) { p.yaw = G.cam.yaw + Math.PI; }
     /* camera suave */
     G.cam.x += (p.x - G.cam.x) * Math.min(1, dt * 9);
     G.cam.z += (p.z - G.cam.z) * Math.min(1, dt * 9);
