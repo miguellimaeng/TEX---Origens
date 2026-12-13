@@ -245,6 +245,25 @@
     R.mesh(M.boxUp, s.x, 3.4, s.z, 1.5, 0.12, 0.14, s.rot, 0, C.plank);
     R.mesh(M.boxUp, s.x, 3.3, s.z, 0.14, 0.12, 1.5, s.rot, 0, C.plank);
   }
+  function drawTower(s) {
+    var i, a;
+    for (i = 0; i < 4; i++) {
+      a = i * 1.571 + 0.785 + s.rot;
+      R.mesh(M.boxUp, s.x + Math.cos(a) * 0.55, 0, s.z + Math.sin(a) * 0.55, 0.14, 3.6, 0.14, a, 0, C.wood);
+    }
+    R.mesh(M.boxUp, s.x, 2.7, s.z, 1.6, 0.14, 1.6, s.rot, 0, C.plank);
+    R.mesh(M.boxUp, s.x, 2.84, s.z, 1.7, 0.5, 0.08, s.rot, 0, C.wood);
+    R.mesh(M.boxUp, s.x, 2.84, s.z, 0.08, 0.5, 1.7, s.rot, 0, C.wood);
+    R.mesh(M.roof, s.x, 3.5, s.z, 2.0, 0.9, 2.0, s.rot, 0, C.thatch);
+    R.mesh(M.boxUp, s.x, 1.2, s.z, 0.1, 1.9, 0.1, s.rot, 0, C.wood);
+    if (s.shot > 0) { R.mesh(M.boxUp, s.x, 3.0, s.z, 0.3, 0.3, 0.3, s.rot, 0, [[255, 220, 120]]); }
+  }
+  function drawTrap(s) {
+    R.quad(s.x - 0.45, s.z - 0.45, s.x + 0.45, s.z + 0.45, 0.04, C.soilDark, 1, false);
+    R.mesh(M.boxUp, s.x - 0.3, 0.03, s.z, 0.08, 0.14, 0.08, s.rot, 0, C.wood);
+    R.mesh(M.boxUp, s.x + 0.3, 0.03, s.z, 0.08, 0.14, 0.08, s.rot, 0, C.wood);
+    R.mesh(M.boxUp, s.x, 0.05, s.z, 0.6, 0.04, 0.05, s.rot, 0, C.dark);
+  }
   function drawRuin(s) {
     var i, a, looted = G.poiLooted(s.poi), col = looted ? C.rock[0] : C.rock[1];
     R.mesh(M.boxUp, s.x, 0, s.z, 3.4, 0.25, 3.4, s.rot, 0, C.stoneFloor);
@@ -266,6 +285,8 @@
       case 'hall': drawHall(ob); break;
       case 'monument': drawMonument(ob); break;
       case 'ruin': drawRuin(ob); break;
+      case 'tower': drawTower(ob); break;
+      case 'trap': drawTrap(ob); break;
       case 'abcamp': drawAbCamp(ob); break;
       case 'camp': drawCamp(ob); break;
       case 'house': drawHouse(ob); break;
@@ -371,7 +392,8 @@
     var legs = [[-0.16, 0.32, sw], [0.16, 0.32, -sw], [-0.16, -0.32, -sw], [0.16, -0.32, sw]], i, q;
     if (cap) {
       for (i = 0; i < 4; i++) { q = P(legs[i][0], legs[i][1] * 1.05); R.mesh(M.boxHang, q[0], 0.24, q[1], 0.1, 0.24, 0.1, a.yaw, legs[i][2], C.cap, sh); }
-      R.mesh(M.boxUp, a.x, 0.2 + bob, a.z, 0.5, 0.4, 0.95, a.yaw, 0, C.cap, sh);
+      R.mesh(M.boxUp, a.x, 0.2 + bob, a.z, 0.5, 0.4, 0.95, a.yaw, 0, a.big ? C.dark : C.cap, sh);
+      if (a.big) { R.mesh(M.boxUp, a.x, 0.5 + bob, a.z, 0.62, 0.34, 1.05, a.yaw, 0, C.dark, sh); q = P(0, 0.95); R.mesh(M.boxUp, q[0], 0.34 + bob, q[1], 0.14, 0.14, 0.34, a.yaw, 0, C.capHead, sh); }
       q = P(0, 0.55); R.mesh(M.boxUp, q[0], 0.26 + bob, q[1], 0.32, 0.32, 0.36, a.yaw, 0, C.capHead, sh);
       q = P(0, 0.78); R.mesh(M.boxUp, q[0], 0.3 + bob, q[1], 0.2, 0.16, 0.1, a.yaw, 0, C.dark, sh);
     } else {

@@ -253,7 +253,7 @@
     }
     var ss = G.state.structs;
     for (i = 0; i < ss.length; i++) {
-      c.fillStyle = ss[i].type === 'house' ? '#e8c25a' : (ss[i].type === 'fire' ? '#ff8a30' : (ss[i].type === 'farm' ? '#8fd45a' : (ss[i].type === 'fence' ? '#8a6a44' : (ss[i].type === 'camp' ? '#d94a4a' : (ss[i].type === 'hall' || ss[i].type === 'monument' ? '#b48cff' : '#e0e0e0')))));
+      c.fillStyle = ss[i].type === 'house' ? '#e8c25a' : (ss[i].type === 'fire' ? '#ff8a30' : (ss[i].type === 'farm' ? '#8fd45a' : (ss[i].type === 'fence' ? '#8a6a44' : (ss[i].type === 'camp' ? '#d94a4a' : (ss[i].type === 'hall' || ss[i].type === 'monument' ? '#b48cff' : (ss[i].type === 'tower' || ss[i].type === 'trap' ? '#5ac8fa' : '#e0e0e0'))))));
       c.fillRect(w / 2 + (ss[i].x - p.x) * k - 3, h / 2 + (ss[i].z - p.z) * k - 3, 6, 6);
     }
     for (i = 0; i < G.raiders.length; i++) {

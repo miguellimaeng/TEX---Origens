@@ -47,15 +47,18 @@
     { id: 'fence', name: 'Cerca', icon: 'fence', gate: true, cost: { wood: 2 }, radius: 0.45, desc: 'Peça de cerca de 1 m. Você continua posicionando peças até cancelar.' },
     { id: 'camp', name: 'Campo de treino', icon: 'sword', gate: true, cost: { wood: 16, stone: 10 }, radius: 2.2, desc: 'Paliçada com alvo e bandeira. Abriga 3 guerreiros; é daqui que você comanda a defesa da aldeia.' },
     { id: 'hall', name: 'Casa do Conselho', icon: 'scroll', gate: true, cost: { wood: 30, stone: 20, shell: 5 }, radius: 2.8, desc: 'Grande maloca onde os anciãos pesquisam tecnologias para a aldeia.' },
+    { id: 'tower', name: 'Torre de vigia', icon: 'sword', gate: true, cost: { wood: 18, stone: 8 }, radius: 1.3, desc: 'Atira em invasores e onças a até 14 m. Dano pequeno, mas constante.' },
+    { id: 'trap', name: 'Armadilha', icon: 'fence', gate: true, cost: { wood: 5, stone: 2 }, radius: 0.6, desc: 'Fica escondida no chão. Causa dano forte ao primeiro inimigo que pisar e se desfaz.' },
     { id: 'monument', name: 'Monumento da aldeia', icon: 'star', gate: true, needTech: 3, cost: { wood: 40, stone: 40, shell: 15 }, radius: 1.6, desc: 'Totem que celebra a ascensão do seu povo. Exige 3 tecnologias pesquisadas.' }
   ];
   /* raio de folga de cada tipo ja construido e raio de colisao com o jogador */
-  D.CLEAR = { house: 2.4, fire: 0.9, workshop: 1.4, farm: 1.6, storage: 1.0, fence: 0.45, camp: 2.2, hall: 2.8, monument: 1.6, ship: 2.4 };
-  D.COLL = { house: 2.0, fire: 0.55, workshop: 1.0, farm: 0, storage: 0.8, fence: 0.5, camp: 0.7, hall: 2.4, monument: 0.8, ship: 2.2, ruin: 1.5, abcamp: 1.4 };
+  D.CLEAR = { house: 2.4, fire: 0.9, workshop: 1.4, farm: 1.6, storage: 1.0, fence: 0.45, camp: 2.2, hall: 2.8, monument: 1.6, ship: 2.4, tower: 1.3, trap: 0.6 };
+  D.COLL = { house: 2.0, fire: 0.55, workshop: 1.0, farm: 0, storage: 0.8, fence: 0.5, camp: 0.7, hall: 2.4, monument: 0.8, ship: 2.2, ruin: 1.5, abcamp: 1.4, tower: 1.0, trap: 0 };
   /* locais de interesse no anel externo do mundo (v0.15) */
   D.POI = { count: 10, minFromStart: 88, minApart: 38, guards: { ruin: 2, abcamp: 1 },
     loot: { ruin: { shell: [8, 14], stone: [6, 12] }, abcamp: { wood: [8, 14], meat: [2, 4], shell: [4, 8] } },
     names: { ruin: 'Ruína antiga', abcamp: 'Acampamento abandonado' }, xp: { ruin: 70, abcamp: 45 } };
+  D.DEF = { towerRange: 14, towerDmg: 5, towerEvery: 1.4, trapDmg: 34, trapRadius: 1.3 };
   D.GROW_MIN = 720; // minutos de jogo para a mandioca amadurecer (3 min reais)
 
   /* ---------- povos (fictício / jogabilidade) ---------- */

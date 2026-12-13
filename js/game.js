@@ -217,13 +217,16 @@
   function makeAnimal(kind) {
     var p = kind === 'jaguar' ? randomSpot(38, false) : randomSpot(14, true);
     var cap = kind === 'capybara';
-    return { kind: kind, x: p.x, z: p.z, yaw: Math.random() * 6.28, hp: cap ? 18 : 48, maxhp: cap ? 18 : 48, st: 'idle', t: Math.random() * 3, tx: p.x, tz: p.z, phase: 0, mv: 0, atk: 0, flash: 0, dead: false, respawn: 0, hostile: !cap, drop: cap ? 2 : 3, xp: cap ? 12 : 40 };
+    var big = kind === 'tapir';
+    if (big) { kind = 'capybara'; cap = true; }
+    return { kind: kind, big: big, x: p.x, z: p.z, yaw: Math.random() * 6.28, hp: big ? 70 : (cap ? 18 : 48), maxhp: big ? 70 : (cap ? 18 : 48), st: 'idle', t: Math.random() * 3, tx: p.x, tz: p.z, phase: 0, mv: 0, atk: 0, flash: 0, dead: false, respawn: 0, hostile: !cap, drop: big ? 6 : (cap ? 2 : 3), xp: big ? 60 : (cap ? 12 : 40) };
   }
   function spawnAnimals() {
     G.animals = [];
     var i;
     for (i = 0; i < 10; i++) { G.animals.push(makeAnimal('capybara')); }
     for (i = 0; i < 4; i++) { G.animals.push(makeAnimal('jaguar')); }
+    for (i = 0; i < 4; i++) { G.animals.push(makeAnimal('tapir')); }
     spawnPoiGuards();
   }
 
@@ -577,8 +580,18 @@
       if (st.inv.meat > 0) { st.inv.meat--; st.inv.cooked++; floater(p.x, 2.4, p.z, 'Carne assada', '#ffe9a8'); G.addXp(4); G.ui.refresh(); }
       else if (st.inv.fish > 0) { st.inv.fish--; st.inv.grilled++; floater(p.x, 2.4, p.z, 'Peixe assado', '#ffe9a8'); G.addXp(4); G.ui.refresh(); }
     } else if (a.type === 'fish') {
-      var chance = Math.min(0.95, 0.45 + st.attrs.sobrevivencia * 0.05 + 0.08 * sk('pescador'));
+      var hr = Math.floor(st.time / 60) % 24;
+      var golden = (hr >= 5 && hr < 8) || (hr >= 17 && hr < 19) ? 0.15 : 0;   // amanhecer/entardecer: peixe mais ativo
+      var bait = 0;
+      if (st.inv.berry > 0) { st.inv.berry--; bait = 0.12; }                    // fruta como isca (consome 1)
+      var chance = Math.min(0.97, 0.45 + st.attrs.sobrevivencia * 0.05 + 0.08 * sk('pescador') + golden + bait);
       if (Math.random() < chance) {
+        if (Math.random() < 0.08) {                                             // captura rara
+          var ns = 2 + Math.floor(Math.random() * 3);
+          addItem('fish', 3); addItem('shell', ns); st.stats.fish = 1; st.stats.food += 3; G.addXp(30);
+          G.ui.toast('Tucunaré dourado! +3 peixes e +' + ns + ' conchas.'); checkQuest(); G.save(false);
+          G.ui.refresh(); return;
+        }
         var nf = (Math.random() < 0.25 + st.attrs.sobrevivencia * 0.02) ? 2 : 1;
         addItem('fish', nf); st.stats.fish = 1; st.stats.food += nf; G.addXp(8);
         G.ui.toast('Você pescou ' + nf + (nf > 1 ? ' peixes!' : ' peixe!')); checkQuest(); G.save(false);
@@ -626,7 +639,7 @@
     var dr = an.drop + (sk('cacador') >= 3 ? 1 : 0);
     addItem('meat', dr); st.stats.food += dr; st.stats.kills++;
     G.addXp(an.xp);
-    G.ui.toast((an.kind === 'jaguar' ? 'Onça' : 'Capivara') + ' abatida: +' + dr + ' carne.');
+    G.ui.toast((an.kind === 'jaguar' ? 'Onça' : (an.big ? 'Anta' : 'Capivara')) + ' abatida: +' + dr + ' carne.');
     checkQuest();
   }
 
@@ -1595,6 +1608,40 @@
     if (st && st.raid && st.raid.state === 'active') { for (i = 0; i < st.raid.left; i++) { G.raiders.push(makeRaider(st.raid.left, i)); } }
     if (st && st.war && st.war.state === 'active') { for (i = 0; i < st.war.left; i++) { G.raiders.push(makeRaider(st.war.left, i, true)); } }
   }
+  /* ---- defesas da base (v0.16): torres atiram; armadilhas disparam uma vez ---- */
+  function enemiesNear(x, z, r) {
+    var out = [], i, e, dx, dz;
+    for (i = 0; i < G.raiders.length; i++) { e = G.raiders[i]; if (!e.dead) { dx = e.x - x; dz = e.z - z; if (dx * dx + dz * dz <= r * r) { out.push({ raider: e, d: dx * dx + dz * dz }); } } }
+    for (i = 0; i < G.animals.length; i++) { e = G.animals[i]; if (!e.dead && e.hostile) { dx = e.x - x; dz = e.z - z; if (dx * dx + dz * dz <= r * r) { out.push({ animal: e, d: dx * dx + dz * dz }); } } }
+    out.sort(function (a, b) { return a.d - b.d; });
+    return out;
+  }
+  function hurtEnemy(h, dmg) {
+    if (h.raider) { hitRaider(h.raider, dmg); }
+    else { h.animal.hp -= dmg; h.animal.flash = 0.25; floater(h.animal.x, 1.6, h.animal.z, '-' + Math.round(dmg), '#ff9a8a'); if (h.animal.hp <= 0) { killAnimal(h.animal); } }
+  }
+  function updateDefenses(dt) {
+    var ss = G.state.structs, i, s, near;
+    for (i = ss.length - 1; i >= 0; i--) {
+      s = ss[i];
+      if (s.type === 'tower') {
+        s.cd = (s.cd || 0) - dt;
+        if (s.cd <= 0) {
+          near = enemiesNear(s.x, s.z, D.DEF.towerRange);
+          if (near.length) { s.cd = D.DEF.towerEvery; s.shot = 0.25; hurtEnemy(near[0], D.DEF.towerDmg); } else { s.cd = 0.3; }
+        }
+        if (s.shot > 0) { s.shot -= dt; }
+      } else if (s.type === 'trap') {
+        near = enemiesNear(s.x, s.z, D.DEF.trapRadius);
+        if (near.length) {
+          floater(s.x, 1.2, s.z, 'ARMADILHA!', '#ffd54a');
+          hurtEnemy(near[0], D.DEF.trapDmg);
+          ss.splice(i, 1);
+          G.ui.refresh();
+        }
+      }
+    }
+  }
   function hitRaider(rd, dmg) {
     rd.hp -= dmg; rd.flash = 0.25;
     floater(rd.x, 1.9, rd.z, '-' + Math.round(dmg), '#ff9a8a');
@@ -1815,11 +1862,12 @@
     }
     updateRaid(dt);
     for (i = 0; i < G.raiders.length; i++) { if (!G.raiders[i].dead) { updateRaider(G.raiders[i], dt); } }
+    updateDefenses(dt);
     for (i = 0; i < G.animals.length; i++) {
       var an = G.animals[i];
       if (an.dead) {
         an.respawn -= dt;
-        if (an.respawn <= 0) { G.animals[i] = makeAnimal(an.kind); }
+        if (an.respawn <= 0) { G.animals[i] = makeAnimal(an.big ? 'tapir' : an.kind); }
       } else { updateAnimal(an, dt); }
     }
 

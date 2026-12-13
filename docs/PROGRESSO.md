@@ -181,3 +181,16 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - Locais não vasculhados aparecem como losango dourado no minimapa; a aba Dinastia mostra quantos foram vasculhados. Entram no save (saves antigos migram).
 - Posições determinísticas por semente do mundo. `tests/pois.js`: 9/9. Ajuste em `tests/chapter4.js` (contagem de estruturas de aldeia ignora locais).
 - Ainda sem biomas distintos nem aldeias novas no anel; balanceamento do saque e das onças não validado.
+
+## Novidades da 0.16 — Defesas da base
+
+- **Torre de vigia** (madeira 18, pedra 8): atira sozinha no invasor ou animal hostil mais próximo num raio de 14 m.
+- **Armadilha** (madeira 5, pedra 2): dispara uma vez contra quem pisar perto (dano 34) e se desfaz.
+- Parâmetros em `D.DEF` (`js/data.js`). `tests/defense.js`: 8/8.
+- Balanceamento (dano, alcance, custo) não validado em jogo real; só Chromium de computador.
+
+## Novidades da 0.17 — Caça e pesca ricas
+
+- **Pesca**: +15% de chance ao amanhecer (5h–8h) e entardecer (17h–19h); uma fruta silvestre como isca (+12%, consome 1); 8% de captura rara — **Tucunaré dourado** (3 peixes + 2–4 conchas, 30 XP).
+- **Caça**: nova **Anta** (4 no mundo): 70 de vida, 6 de carne, 60 XP, foge como a capivara (modelo maior e escuro). Renasce como anta.
+- `tests/hunt.js`: 7/7. Regressão completa anterior passou. Só Chromium de computador; balanceamento não validado. O abate da anta em si não tem teste automático dedicado (reusa o fluxo da capivara).
