@@ -9,9 +9,9 @@
 
   /* ---------- perfis graficos ---------- */
   var QUALITY = {
-    legacy:   { id: 'legacy',   name: 'Legado',     dd: 27, scale: 0.55, tile: 3, near: 10, decorR: 12, shadows: false, stars: false, glow: false, maxDpr: 1 },
-    balanced: { id: 'balanced', name: 'Equilibrado', dd: 42, scale: 0.85, tile: 3, near: 15, decorR: 20, shadows: true, stars: true, glow: true, maxDpr: 1.5 },
-    advanced: { id: 'advanced', name: 'Avançado',   dd: 62, scale: 1.0, tile: 3, near: 22, decorR: 30, shadows: true, stars: true, glow: true, maxDpr: 2 }
+    legacy:   { id: 'legacy',   name: 'Legado',     dd: 27, scale: 0.55, tile: 3, near: 10, decorR: 12, shadows: false, stars: false, glow: false, fx: false, maxDpr: 1 },
+    balanced: { id: 'balanced', name: 'Equilibrado', dd: 42, scale: 0.85, tile: 3, near: 15, decorR: 20, shadows: true, stars: true, glow: true, fx: false, maxDpr: 1.5 },
+    advanced: { id: 'advanced', name: 'Avançado',   dd: 62, scale: 1.0, tile: 3, near: 22, decorR: 30, shadows: true, stars: true, glow: true, fx: true, maxDpr: 2 }
   };
   S.QUALITY = QUALITY;
   S.q = QUALITY.balanced;
@@ -460,6 +460,55 @@
   var stars = [];
   (function () { var r = T.rng(5); for (var i = 0; i < 60; i++) { stars.push([r(), r() * 0.6, r()]); } })();
 
+  /* ---------- efeitos do perfil Avancado ---------- */
+  function skyXY(az, el) {
+    var look = G.cam.yaw + Math.PI, d = az - look;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (Math.abs(d) > 1.25) { return null; }
+    var x = R.W / 2 + R.F * Math.tan(d), y = R.H * 0.52 - R.F * Math.tan(el + G.cam.pitch);
+    return [x, y];
+  }
+  function drawSkyFx(t) {
+    var ctx = R.ctx, sun = G.sunLevel(), i, q, r, g, a;
+    if (sun > -0.15) {                                         // sol
+      q = skyXY(1.2, Math.asin(Math.max(-0.2, sun)) * 1.15);
+      if (q) {
+        r = R.F * 0.09; g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], r * 3.2);
+        a = clamp(sun * 3 + 0.5, 0, 1);
+        g.addColorStop(0, 'rgba(255,250,215,' + a + ')'); g.addColorStop(0.3, 'rgba(255,214,140,' + (a * 0.45) + ')'); g.addColorStop(1, 'rgba(255,190,110,0)');
+        ctx.fillStyle = g; ctx.fillRect(q[0] - r * 3.2, q[1] - r * 3.2, r * 6.4, r * 6.4);
+      }
+    }
+    if (sun < 0.1) {                                           // lua
+      q = skyXY(1.2 + Math.PI, Math.asin(Math.min(0.9, -sun)) * 1.15);
+      if (q) {
+        r = R.F * 0.035; ctx.fillStyle = 'rgba(235,240,255,' + clamp(-sun * 3, 0, 0.9) + ')';
+        ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 6.2832); ctx.fill();
+      }
+    }
+    var cl = 0.2 * (1 - nightF) + 0.06;                        // nuvens
+    ctx.fillStyle = 'rgba(' + (nightF > 0.5 ? '120,130,170' : '255,255,255') + ',' + cl + ')';
+    for (i = 0; i < 7; i++) {
+      q = skyXY(i * 0.95 + t * 0.006, 0.42 + (i % 3) * 0.1);
+      if (!q) { continue; }
+      r = R.F * (0.12 + (i % 3) * 0.04);
+      ctx.beginPath(); ctx.ellipse ? ctx.ellipse(q[0], q[1], r, r * 0.22, 0, 0, 6.2832) : ctx.arc(q[0], q[1], r * 0.4, 0, 6.2832); ctx.fill();
+    }
+  }
+  var vigCache = null, vigW = 0, vigH = 0;
+  function drawGrade() {
+    var ctx = R.ctx, W = R.W, H = R.H, sun = G.sunLevel();
+    var dk = clamp(1 - Math.abs(sun) * 3.2, 0, 1);
+    if (dk > 0.02) { ctx.fillStyle = 'rgba(255,140,60,' + (0.08 * dk) + ')'; ctx.fillRect(0, 0, W, H); }
+    if (nightF > 0.02) { ctx.fillStyle = 'rgba(10,20,70,' + (0.14 * nightF) + ')'; ctx.fillRect(0, 0, W, H); }
+    if (!vigCache || vigW !== W || vigH !== H) {
+      vigW = W; vigH = H;
+      vigCache = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.sqrt(W * W + H * H) * 0.55);
+      vigCache.addColorStop(0, 'rgba(0,0,0,0)'); vigCache.addColorStop(1, 'rgba(0,0,0,0.42)');
+    }
+    ctx.fillStyle = vigCache; ctx.fillRect(0, 0, W, H);
+  }
+
   /* ---------- quadro principal ---------- */
   S.draw = function (t) {
     var st = G.state, p = st.player, ctx = R.ctx, i, W = R.W, H = R.H;
@@ -475,6 +524,9 @@
       ctx.fillStyle = 'rgba(255,255,240,' + ((nightF - 0.35) * 1.3) + ')';
       for (i = 0; i < stars.length && hy > 10; i++) { ctx.fillRect(stars[i][0] * W, stars[i][1] * hy, 1.5, 1.5); }
     }
+
+    /* ceu avancado (so no perfil Avancado): sol/lua e nuvens */
+    if (S.q.fx) { drawSkyFx(t); }
 
     /* montanhas distantes */
     var e = R.env, fs = e.fogStart, fe = e.fogEnd;
@@ -589,6 +641,9 @@
       }
       ctx.globalCompositeOperation = 'source-over';
     }
+
+    /* pos-processamento leve (so no perfil Avancado): tom de horario e vinheta */
+    if (S.q.fx) { drawGrade(); }
 
     /* rotulos de NPCs */
     ctx.textAlign = 'center';

@@ -209,3 +209,9 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - Na 1ª pessoa a câmera fica nos olhos do jogador (1,62 m), o corpo não é desenhado, arrastar a tela olha em volta (inclusive para cima) e o jogador sempre encara o ponto de mira, então atacar/interagir segue o olhar.
 - Limitações: o corpo e a arma/ferramenta em mãos não são desenhados; objetos a menos de 0,6 m somem por corte de proximidade; o joystick move relativo à câmera. Testado só em Chromium de computador (`tests/fpv.js` 8/8); **não** testado em toque real nem em iOS 10. O desempenho em 1ª pessoa em celular não foi medido.
 - **Gráficos**: ainda sem melhorias de qualidade visual nesta versão.
+
+## Novidades da 0.20 — Visual do perfil Avançado
+
+- Só no perfil **Avançado** (computadores; flag `fx` em `S.QUALITY`): **sol** com brilho e **lua** que cruzam o céu, **nuvens** à deriva, **tom quente** no amanhecer/entardecer, **tom azulado** à noite e **vinheta** nas bordas. Os perfis Legado e Equilibrado **não mudam** (nenhum custo extra nos aparelhos antigos).
+- `tests/gfx.js`: 5/5 (renderiza os 3 perfis em 4 horários sem erro). Avaliei por capturas de tela no Chromium de computador (entardecer, manhã, noite).
+- Limites: o visual de referência (o jogo *Never Be Alone*) **não pôde ser visto por mim**; ajustei por estética de sobrevivência em geral. Sol/lua/nuvens só foram verificados por ausência de erro, não por captura olhando para o céu. Desempenho do perfil Avançado só em computador.
