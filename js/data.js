@@ -51,7 +51,11 @@
   ];
   /* raio de folga de cada tipo ja construido e raio de colisao com o jogador */
   D.CLEAR = { house: 2.4, fire: 0.9, workshop: 1.4, farm: 1.6, storage: 1.0, fence: 0.45, camp: 2.2, hall: 2.8, monument: 1.6, ship: 2.4 };
-  D.COLL = { house: 2.0, fire: 0.55, workshop: 1.0, farm: 0, storage: 0.8, fence: 0.5, camp: 0.7, hall: 2.4, monument: 0.8, ship: 2.2 };
+  D.COLL = { house: 2.0, fire: 0.55, workshop: 1.0, farm: 0, storage: 0.8, fence: 0.5, camp: 0.7, hall: 2.4, monument: 0.8, ship: 2.2, ruin: 1.5, abcamp: 1.4 };
+  /* locais de interesse no anel externo do mundo (v0.15) */
+  D.POI = { count: 10, minFromStart: 88, minApart: 38, guards: { ruin: 2, abcamp: 1 },
+    loot: { ruin: { shell: [8, 14], stone: [6, 12] }, abcamp: { wood: [8, 14], meat: [2, 4], shell: [4, 8] } },
+    names: { ruin: 'Ruína antiga', abcamp: 'Acampamento abandonado' }, xp: { ruin: 70, abcamp: 45 } };
   D.GROW_MIN = 720; // minutos de jogo para a mandioca amadurecer (3 min reais)
 
   /* ---------- povos (fictício / jogabilidade) ---------- */

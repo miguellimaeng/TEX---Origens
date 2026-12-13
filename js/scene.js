@@ -245,11 +245,28 @@
     R.mesh(M.boxUp, s.x, 3.4, s.z, 1.5, 0.12, 0.14, s.rot, 0, C.plank);
     R.mesh(M.boxUp, s.x, 3.3, s.z, 0.14, 0.12, 1.5, s.rot, 0, C.plank);
   }
+  function drawRuin(s) {
+    var i, a, looted = G.poiLooted(s.poi), col = looted ? C.rock[0] : C.rock[1];
+    R.mesh(M.boxUp, s.x, 0, s.z, 3.4, 0.25, 3.4, s.rot, 0, C.stoneFloor);
+    for (i = 0; i < 4; i++) {
+      a = i * 1.571 + s.rot + 0.4;
+      R.mesh(M.boxUp, s.x + Math.cos(a) * 1.3, 0.2, s.z + Math.sin(a) * 1.3, 0.5, (i % 2 ? 1.3 : 2.4), 0.5, a, 0, col);
+    }
+    R.mesh(M.boxUp, s.x + 0.2, 0.2, s.z - 0.1, 0.9, 0.55, 0.7, s.rot, 0, looted ? C.rock[0] : [[220, 170, 60]]);
+  }
+  function drawAbCamp(s) {
+    var looted = G.poiLooted(s.poi);
+    R.mesh(M.roof, s.x, 0, s.z, 3.0, 1.5, 2.6, s.rot, 0, C.thatch);
+    R.mesh(M.boxUp, s.x + 2.0, 0, s.z + 0.8, 0.9, 0.5, 0.9, s.rot, 0, looted ? C.rock[0] : C.plank);
+    R.mesh(M.boxUp, s.x - 1.8, 0, s.z + 1.4, 0.5, 0.2, 0.5, s.rot, 0, C.dark);
+  }
   function drawStruct(ob, t) {
     switch (ob.type) {
       case 'ship': drawShip(ob); break;
       case 'hall': drawHall(ob); break;
       case 'monument': drawMonument(ob); break;
+      case 'ruin': drawRuin(ob); break;
+      case 'abcamp': drawAbCamp(ob); break;
       case 'camp': drawCamp(ob); break;
       case 'house': drawHouse(ob); break;
       case 'storage': drawStorage(ob); break;

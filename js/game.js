@@ -12,7 +12,7 @@
   var TERR = Wd.TERRAIN;
 
   G.state = null; G.world = null;
-  G.npcs = []; G.animals = []; G.raiders = []; G.tribeStructs = []; G.floaters = [];
+  G.npcs = []; G.animals = []; G.raiders = []; G.tribeStructs = []; G.floaters = []; G.pois = [];
   G.act = null; G.build = null; G.target = null; G.fade = null;
   G.running = false;
   G.cam = { yaw: 0.5, pitch: 0.62, dist: 9.5, x: 0, z: 0 };
@@ -54,10 +54,10 @@
       player: { x: Wd.START.x, z: Wd.START.z, yaw: 0.8, hp: maxhp, maxhp: maxhp, food: 80, water: 80, energy: 100, xp: 0, level: 1, rep: 0, prestige: 0, sp: 0 }, skills: {},
       attrs: attrs, inv: defaultInv(),
       time: 7 * 60, day: 1,
-      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0, met: 0, choice: 0, resolved: 0, conquered: 0 },
+      stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0, met: 0, choice: 0, resolved: 0, conquered: 0, pois: 0 },
       quest: { id: 'q_abrigo', done: false },
       res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }, tribes: {}, techs: {}, war: { state: 'idle', left: 0 },
-      map: newMap(civ.id), army: { lanc: 0, arq: 0, clav: 0 }, dynasty: { heirs: 0, events: 0, won: false }
+      map: newMap(civ.id), pois: {}, army: { lanc: 0, arq: 0, clav: 0 }, dynasty: { heirs: 0, events: 0, won: false }
     };
   }
 
@@ -117,6 +117,8 @@
     if (!s.war) { s.war = { state: 'idle', left: 0 }; }
     if (!s.map) { s.map = newMap(s.civ); }
     if (!s.map.owned) { s.map.owned = {}; }
+    if (!s.pois) { s.pois = {}; }
+    if (typeof s.stats.pois !== 'number') { s.stats.pois = 0; }
     if (!s.dynasty) { s.dynasty = { heirs: 0, events: 0, won: false }; }
     if (!s.army) { s.army = { lanc: 0, arq: 0, clav: 0 }; }
     if (typeof s.stats.conquered !== 'number') { s.stats.conquered = 0; }
@@ -177,7 +179,7 @@
       { id: 'jaci', name: 'Jaci', role: 'Pescadora', x: 8, z: 8, hx: 8, hz: 8, pal: { skin: [160, 112, 76], cloth: [52, 120, 150], hair: [26, 18, 14] }, st: 'idle', t: 1, yaw: 4, phase: 0, mv: 0, act: 0 },
       { id: 'kaua', name: 'Kauã', role: 'Caçador', x: -12, z: 7, hx: -12, hz: 7, pal: { skin: [140, 96, 64], cloth: [60, 120, 70], hair: [20, 14, 10] }, st: 'idle', t: 3, yaw: 1, phase: 0, mv: 0, act: 0 }
     ];
-    spawnWorkers(); spawnWarriors(); spawnTribes(); spawnStrangers();
+    spawnWorkers(); spawnWarriors(); spawnTribes(); spawnStrangers(); spawnPois();
   }
   function workerPal(i) {
     var sk = D.SKIN_TONES[i % D.SKIN_TONES.length], cl = D.CLOTH_COLORS[(i * 2 + 1) % D.CLOTH_COLORS.length];
@@ -222,6 +224,7 @@
     var i;
     for (i = 0; i < 10; i++) { G.animals.push(makeAnimal('capybara')); }
     for (i = 0; i < 4; i++) { G.animals.push(makeAnimal('jaguar')); }
+    spawnPoiGuards();
   }
 
   /* ------------------------------------------------------------------ utilidades */
@@ -465,6 +468,9 @@
       case 'water':
         if (tg.fish) { faceTo(st.player.x + Math.sin(st.player.yaw) * 2, st.player.z + Math.cos(st.player.yaw) * 2); startAct('fish', 2.2, null); }
         else { startAct('drink', 1.3, null); }
+        break;
+      case 'poi':
+        G.lootPoi(tg.ref);
         break;
       case 'npc':
         faceTo(tg.ref.x, tg.ref.z);
@@ -780,6 +786,10 @@
       else if (s.type === 'hall') { lb = 'Consultar conselho'; icn = 'scroll'; }
       if (lb && sd - 2.0 < bestScore) { best = { kind: 'struct', ref: s, label: lb, icon: icn }; bestScore = sd - 2.0; }
     }
+    for (i = 0; i < G.pois.length; i++) {
+      var po = G.pois[i], pdx = po.x - p.x, pdz = po.z - p.z, pd = Math.sqrt(pdx * pdx + pdz * pdz);
+      if (!G.poiLooted(po.id) && pd < 3.2 && pd - 1.0 < bestScore) { best = { kind: 'poi', ref: po, label: 'Vasculhar: ' + D.POI.names[po.kind], icon: 'bag' }; bestScore = pd - 1.0; }
+    }
     for (i = 0; i < G.npcs.length; i++) {
       var n = G.npcs[i], ndx = n.x - p.x, ndz = n.z - p.z, nd = Math.sqrt(ndx * ndx + ndz * ndz);
       if (nd < 2.6 && nd - 0.6 < bestScore) { best = { kind: 'npc', ref: n, label: 'Conversar', icon: 'talk' }; bestScore = nd - 0.6; }
@@ -1001,6 +1011,53 @@
     }
     return { x: t.x, z: t.z };
   }
+  /* ---- locais de interesse (v0.15): ruinas e acampamentos abandonados no anel externo, com guardas (oncas) ---- */
+  function spawnPois() {
+    var rnd = T.rng((G.state.seed || 1337) + 4242), tries, i, j, x, z, kind, list = [], ok, o, an, dx, dz;
+    G.pois = [];
+    for (tries = 0; tries < 4000 && list.length < D.POI.count; tries++) {
+      x = (rnd() * 2 - 1) * (Wd.HS - 14); z = (rnd() * 2 - 1) * (Wd.HS - 14);
+      if (Math.abs(x) < D.POI.minFromStart && Math.abs(z) < D.POI.minFromStart) { continue; }
+      if (Wd.riverDist(x, z) < 6) { continue; }
+      ok = true;
+      for (j = 0; j < list.length; j++) { dx = list[j].x - x; dz = list[j].z - z; if (dx * dx + dz * dz < D.POI.minApart * D.POI.minApart) { ok = false; break; } }
+      for (j = 0; ok && j < D.TRIBES.length; j++) { dx = (D.TRIBES[j].cx || D.TRIBES[j].x) - x; dz = (D.TRIBES[j].cz || D.TRIBES[j].z) - z; if (dx * dx + dz * dz < 30 * 30) { ok = false; } }
+      if (!ok) { continue; }
+      kind = list.length % 2 ? 'abcamp' : 'ruin';
+      list.push({ id: 'p' + list.length, kind: kind, x: x, z: z });
+    }
+    for (i = 0; i < list.length; i++) {
+      o = list[i];
+      for (j = 0; j < G.world.res.length; j++) {
+        var r = G.world.res[j], rx = r.x - o.x, rz = r.z - o.z;
+        if (rx * rx + rz * rz < 4.5 * 4.5 && !G.state.res[r.id]) { r.dead = true; }
+      }
+      G.pois.push(o);
+      G.tribeStructs.push({ type: o.kind, x: o.x, z: o.z, rot: i * 0.9, prog: 1, poi: o.id });
+    }
+  }
+  /* as oncas-guarda sao criadas junto com os demais animais (spawnAnimals roda depois de spawnNpcs) */
+  function spawnPoiGuards() {
+    var i, j, o, an;
+    for (i = 0; i < G.pois.length; i++) {
+      o = G.pois[i];
+      for (j = 0; j < D.POI.guards[o.kind]; j++) {
+        an = makeAnimal('jaguar'); an.x = o.x + Math.cos(j * 3.1 + i) * 7; an.z = o.z + Math.sin(j * 3.1 + i) * 7; an.tx = an.x; an.tz = an.z;
+        G.animals.push(an);
+      }
+    }
+  }
+  G.poiLooted = function (id) { return !!(G.state.pois && G.state.pois[id]); };
+  G.lootPoi = function (o) {
+    var st = G.state, loot = D.POI.loot[o.kind], k, n, parts = [];
+    if (G.poiLooted(o.id)) { return false; }
+    st.pois[o.id] = true; st.stats.pois++;
+    for (k in loot) { if (loot.hasOwnProperty(k)) { n = loot[k][0] + Math.floor(Math.random() * (loot[k][1] - loot[k][0] + 1)); st.inv[k] = (st.inv[k] || 0) + n; parts.push('+' + n + ' ' + (D.ITEMS[k] ? D.ITEMS[k].name : k)); } }
+    st.player.prestige += 2; G.addXp(D.POI.xp[o.kind]);
+    G.ui.toast(D.POI.names[o.kind] + ' vasculhada: ' + parts.join(', ') + '.');
+    G.ui.refresh(); G.save(false);
+    return true;
+  };
   /* cria a aldeia de cada povo: moradias, fogueira e o cacique; limpa o mato ao redor */
   function spawnTribes() {
     var i, j, t, sp, h, ang;

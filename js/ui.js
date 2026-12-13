@@ -246,6 +246,11 @@
     var p = G.state.player, k = w / 64, i;
     c.fillStyle = '#1a2a1a'; c.fillRect(0, 0, w, h);
     c.drawImage(miniBase, w / 2 + (-Wd.HS - p.x) * k, h / 2 + (-Wd.HS - p.z) * k, Wd.HS * 2 * k, Wd.HS * 2 * k);
+    for (i = 0; i < G.pois.length; i++) {
+      if (G.poiLooted(G.pois[i].id)) { continue; }
+      var mx = w / 2 + (G.pois[i].x - G.state.player.x) * k, mz = h / 2 + (G.pois[i].z - G.state.player.z) * k;
+      if (mx > 4 && mx < w - 4 && mz > 4 && mz < h - 4) { c.fillStyle = '#ffd54a'; c.beginPath(); c.moveTo(mx, mz - 5); c.lineTo(mx + 5, mz); c.lineTo(mx, mz + 5); c.lineTo(mx - 5, mz); c.closePath(); c.fill(); }
+    }
     var ss = G.state.structs;
     for (i = 0; i < ss.length; i++) {
       c.fillStyle = ss[i].type === 'house' ? '#e8c25a' : (ss[i].type === 'fire' ? '#ff8a30' : (ss[i].type === 'farm' ? '#8fd45a' : (ss[i].type === 'fence' ? '#8a6a44' : (ss[i].type === 'camp' ? '#d94a4a' : (ss[i].type === 'hall' || ss[i].type === 'monument' ? '#b48cff' : '#e0e0e0')))));
@@ -448,6 +453,7 @@
     var st = G.state, h = '', i, g, v;
     h += '<div class="sec">Dinastia de ' + esc(st.name) + '</div><div class="note">Herdeiros: ' + st.dynasty.heirs + ' / ' + D.DYN.maxHeirs + ' · cada herdeiro rende +' + D.DYN.heirPrestige + ' prestígio por dia · eventos vividos: ' + st.dynasty.events + '</div>';
     h += '<div class="list-row"><div class="tx"><b>Cerimônia de herdeiro</b><div class="note">Custo: ' + costHtml(D.DYN.heirCost) + '</div></div><button class="btn ' + (G.heirWhy() ? 'off' : 'gold') + '" data-act="heir">Ter herdeiro</button></div>';
+    h += '<div class="note">Locais vasculhados (ruínas e acampamentos no mundo distante): ' + st.stats.pois + ' / ' + G.pois.length + '. Cuidado: onças guardam esses lugares.</div>';
     h += '<div class="sec">Objetivos da Ascensão' + (st.dynasty.won ? ' — CONCLUÍDOS' : '') + '</div>';
     for (i = 0; i < D.GOALS.length; i++) {
       g = D.GOALS[i]; v = G.goalValue(g.id);

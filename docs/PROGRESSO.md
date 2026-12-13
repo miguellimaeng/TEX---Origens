@@ -1,6 +1,6 @@
 # Checkpoint de avanço — TEX Origins
 
-**Versão:** 0.14.0-proto · **Avanço físico estimado: 85 % (single-player completo; faltam Telegram/multiplayer e teste em aparelhos reais)** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.7 foi enviada ao GitHub; a 0.8 foi enviada; a 0.9 foi enviada; a 0.10 foi enviada; a 0.11 foi enviada e o deploy da Vercel conferido como READY (commit 4926efe, assim como 0.4 a 0.10); a 0.12 sobe com este commit.
+**Versão:** 0.15.0-proto · **Avanço físico estimado: 85 % (single-player completo; faltam Telegram/multiplayer e teste em aparelhos reais)** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.7 foi enviada ao GitHub; a 0.8 foi enviada; a 0.9 foi enviada; a 0.10 foi enviada; a 0.11 foi enviada e o deploy da Vercel conferido como READY (commit 4926efe, assim como 0.4 a 0.10); a 0.12 sobe com este commit.
 
 O cálculo usa os pesos da especificação e conta apenas o que está **implementado e testado**:
 
@@ -173,3 +173,11 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - **Mapa do Brasil**: no celular horizontal o mapa ocupa mais da tela (mapa à esquerda, informações à direita) e há o botão **Ampliar mapa (tela cheia)** que usa a tela toda.
 - Não há ainda conteúdo novo exclusivo do anel (aldeias, ruínas, biomas distintos); só mais floresta, rio, pedras e caça. Desempenho medido apenas em Chromium de computador (geração do mundo ≈10 ms); **não** medido em celular.
 - `tests/world.js`: 8/8.
+
+## Novidades da 0.15 — Locais de interesse e zonas perigosas (inspirado em survival de mundo aberto)
+
+- 10 locais no anel externo do mundo (≥ 88 m do início): **Ruínas antigas** (colares + pedra) e **Acampamentos abandonados** (madeira, carne, colares). Cada um é vasculhado uma vez (botão Interagir) e rende XP e prestígio.
+- **Onças guardam** os locais (2 por ruína, 1 por acampamento): risco maior longe da aldeia.
+- Locais não vasculhados aparecem como losango dourado no minimapa; a aba Dinastia mostra quantos foram vasculhados. Entram no save (saves antigos migram).
+- Posições determinísticas por semente do mundo. `tests/pois.js`: 9/9. Ajuste em `tests/chapter4.js` (contagem de estruturas de aldeia ignora locais).
+- Ainda sem biomas distintos nem aldeias novas no anel; balanceamento do saque e das onças não validado.
