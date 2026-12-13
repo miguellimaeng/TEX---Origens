@@ -455,13 +455,23 @@
       }
     }
   }
+  /* biomas do anel externo (fora da regiao original de 80 m): Cerrado seco a oeste, Varzea umida a leste */
+  var CERRADO = [158, 150, 72], VARZEA = [48, 122, 84], bTmp = [0, 0, 0];
+  function biomeGrass(mx, mz) {
+    var f = 0, tgt = null, k;
+    if (mx < -76) { f = clamp((-mx - 76) / 12, 0, 1); tgt = CERRADO; }
+    else if (mx > 76) { f = clamp((mx - 76) / 12, 0, 1); tgt = VARZEA; }
+    if (!tgt) { return GRASS; }
+    for (k = 0; k < 3; k++) { bTmp[k] = GRASS[k] + (tgt[k] - GRASS[k]) * f; }
+    return bTmp;
+  }
   function groundCell(x0, z0, x1, z1, ia, ib, t) {
     var mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
     var ter = Wd.terrainAt(mx, mz), col, br = 0.9 + T.hash2(ia, ib) * 0.2;
     if (ter === TERR.WATER) { col = WATER; br = 0.92 + 0.1 * Math.sin(t * 1.6 + mx * 0.9 + mz * 0.6); }
     else if (ter === TERR.SAND) { col = SAND; br = 0.94 + T.hash2(ia, ib) * 0.1; }
     else if (ter === TERR.DIRT) { col = DIRT; }
-    else { col = GRASS; }
+    else { col = biomeGrass(mx, mz); }
     R.quad(x0, z0, x1, z1, ter === TERR.WATER ? -0.12 : 0, col, br, true);
   }
 

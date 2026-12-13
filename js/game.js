@@ -184,7 +184,7 @@
       { id: 'jaci', name: 'Jaci', role: 'Pescadora', x: 8, z: 8, hx: 8, hz: 8, pal: { skin: [160, 112, 76], cloth: [52, 120, 150], hair: [26, 18, 14] }, st: 'idle', t: 1, yaw: 4, phase: 0, mv: 0, act: 0 },
       { id: 'kaua', name: 'Kauã', role: 'Caçador', x: -12, z: 7, hx: -12, hz: 7, pal: { skin: [140, 96, 64], cloth: [60, 120, 70], hair: [20, 14, 10] }, st: 'idle', t: 3, yaw: 1, phase: 0, mv: 0, act: 0 }
     ];
-    spawnWorkers(); spawnWarriors(); spawnTribes(); spawnStrangers(); spawnPois(); spawnDog(); G.spawnSpouse();
+    spawnWorkers(); spawnWarriors(); spawnTribes(); spawnStrangers(); spawnPois(); spawnRingTribes(); spawnDog(); G.spawnSpouse();
   }
   function workerPal(i) {
     var sk = D.SKIN_TONES[i % D.SKIN_TONES.length], cl = D.CLOTH_COLORS[(i * 2 + 1) % D.CLOTH_COLORS.length];
@@ -1054,7 +1054,7 @@
       if (Wd.riverDist(x, z) < 6) { continue; }
       ok = true;
       for (j = 0; j < list.length; j++) { dx = list[j].x - x; dz = list[j].z - z; if (dx * dx + dz * dz < D.POI.minApart * D.POI.minApart) { ok = false; break; } }
-      for (j = 0; ok && j < D.TRIBES.length; j++) { dx = (D.TRIBES[j].cx || D.TRIBES[j].x) - x; dz = (D.TRIBES[j].cz || D.TRIBES[j].z) - z; if (dx * dx + dz * dz < 30 * 30) { ok = false; } }
+      for (j = 0; ok && j < D.TRIBES.length; j++) { if (D.TRIBES[j].ring) { continue; } dx = (D.TRIBES[j].cx || D.TRIBES[j].x) - x; dz = (D.TRIBES[j].cz || D.TRIBES[j].z) - z; if (dx * dx + dz * dz < 30 * 30) { ok = false; } }
       if (!ok) { continue; }
       kind = list.length % 2 ? 'abcamp' : 'ruin';
       list.push({ id: 'p' + list.length, kind: kind, x: x, z: z });
@@ -1155,10 +1155,34 @@
   };
   /* cria a aldeia de cada povo: moradias, fogueira e o cacique; limpa o mato ao redor */
   function spawnTribes() {
-    var i, j, t, sp, h, ang;
+    var i, t;
     G.tribeStructs = [];
     for (i = 0; i < D.TRIBES.length; i++) {
-      t = D.TRIBES[i]; sp = tribeSpot(t);
+      t = D.TRIBES[i]; if (t.ring) { continue; }
+      buildVillage(t, i, tribeSpot(t));
+    }
+  }
+  /* aldeias do anel externo: criadas depois dos locais de interesse para nao colidir com eles */
+  function spawnRingTribes() {
+    var i, t, a, sp, ok, j, dx, dz, base, r, cand;
+    for (i = 0; i < D.TRIBES.length; i++) {
+      t = D.TRIBES[i]; if (!t.ring) { continue; }
+      sp = null;
+      for (r = 0; r < 40 && !sp; r += 8) {
+        for (a = 0; a < 8 && !sp; a++) {
+          base = { x: clamp(t.x + Math.cos(a * 0.785) * r, -(Wd.HS - 18), Wd.HS - 18), z: clamp(t.z + Math.sin(a * 0.785) * r, -(Wd.HS - 18), Wd.HS - 18) };
+          cand = tribeSpot(base);
+          ok = Math.abs(cand.x) <= Wd.HS - 12 && Math.abs(cand.z) <= Wd.HS - 12 && Wd.terrainAt(cand.x, cand.z) !== TERR.WATER;
+          for (j = 0; ok && j < G.pois.length; j++) { dx = G.pois[j].x - cand.x; dz = G.pois[j].z - cand.z; if (dx * dx + dz * dz < 26 * 26) { ok = false; } }
+          if (ok) { sp = cand; }
+        }
+      }
+      buildVillage(t, i, sp || { x: clamp(t.x, -(Wd.HS - 18), Wd.HS - 18), z: clamp(t.z, -(Wd.HS - 18), Wd.HS - 18) });
+    }
+  }
+  function buildVillage(t, i, sp) {
+    var j, h, ang;
+    {
       t.cx = sp.x; t.cz = sp.z; // centro real (apos ajuste de terreno)
       for (j = 0; j < G.world.res.length; j++) {
         var o = G.world.res[j], dx = o.x - sp.x, dz = o.z - sp.z;

@@ -233,7 +233,7 @@
   D.ECON = { upkeepUnits: 3, upkeepShell: 1, good: { N: 'berry', NE: 'manioc', CO: 'meat', SE: 'stone', S: 'wood' }, goodPerVal: 2 };
   /* dinastia, eventos e vitoria (Etapas 10 e 11) */
   D.DYN = { heirCost: { shell: 20, manioc: 10 }, maxHeirs: 3, heirPrestige: 1, eventChance: 0.3 };
-  D.MARRY = { names: { itamar: 'Moema', tuira: 'Iara' }, cost: { shell: 12, manioc: 8 }, prest: 12, rep: 6, extraHeirs: 1, dailyPrest: 1 };
+  D.MARRY = { names: { itamar: 'Moema', tuira: 'Iara', tibirica: 'Janaína', potira: 'Ubiratã' }, cost: { shell: 12, manioc: 8 }, prest: 12, rep: 6, extraHeirs: 1, dailyPrest: 1 };
   D.GOALS = [
     { id: 'land', t: 'Dominar 8 territórios (conquistados + aliados)', need: 8 },
     { id: 'prest', t: 'Alcançar 120 de prestígio', need: 120 },
@@ -263,7 +263,9 @@
   /* ---------- povos vizinhos, presentes e comercio ---------- */
   D.TRIBES = [
     { id: 'itamar', name: 'Cacique Itamar', tribe: 'Povo do Alto Rio', x: 42, z: -34, cloth: [200, 150, 40], skin: 1 },
-    { id: 'tuira', name: 'Cacique Tuíra', tribe: 'Povo da Serra', x: -46, z: 38, cloth: [70, 90, 160], skin: 2 }
+    { id: 'tuira', name: 'Cacique Tuíra', tribe: 'Povo da Serra', x: -46, z: 38, cloth: [70, 90, 160], skin: 2 },
+    { id: 'tibirica', name: 'Cacique Tibiriçá', tribe: 'Povo do Cerrado', x: -102, z: -96, cloth: [190, 120, 50], skin: 3, ring: true },
+    { id: 'potira', name: 'Cacique Potira', tribe: 'Povo da Várzea', x: 104, z: 94, cloth: [60, 140, 110], skin: 1, ring: true }
   ];
   D.GIFTS = [
     { item: 'manioc', n: 4, rel: 14 }, { item: 'grilled', n: 3, rel: 14 }, { item: 'cooked', n: 3, rel: 14 },

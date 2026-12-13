@@ -30,8 +30,8 @@ function check(n, ok, extra) { res.push(ok); console.log((ok ? 'PASS' : 'FAIL') 
   await G(() => { const b = [].slice.call(document.querySelectorAll('button')).filter(x => /Iniciar Capítulo IV/.test(x.textContent))[0]; if (b) { b.click(); } });
   check('Missão q_nacao ativa', (await G(() => TEX.Game.state.quest.id)) === 'q_nacao');
 
-  const wd = await G(() => { const g = TEX.Game, W = TEX.World; return { chiefs: g.npcs.filter(n => n.chief).length, huts: g.tribeStructs.filter(s => !s.poi).length, water: g.tribeStructs.filter(s => !s.poi).filter(h => W.terrainAt(h.x, h.z) === W.TERRAIN.WATER).length, inb: g.tribeStructs.filter(s => !s.poi).every(h => Math.abs(h.x) < 80 && Math.abs(h.z) < 80) }; });
-  check('Duas aldeias vizinhas com caciques, fora d\'água', wd.chiefs === 2 && wd.huts === 8 && wd.water === 0 && wd.inb, JSON.stringify(wd));
+  const wd = await G(() => { const g = TEX.Game, W = TEX.World; return { chiefs: g.npcs.filter(n => n.chief).length, huts: g.tribeStructs.filter(s => !s.poi).length, water: g.tribeStructs.filter(s => !s.poi).filter(h => W.terrainAt(h.x, h.z) === W.TERRAIN.WATER).length, inb: g.tribeStructs.filter(s => !s.poi).every(h => Math.abs(h.x) < W.HS - 4 && Math.abs(h.z) < W.HS - 4) }; });
+  check('Quatro aldeias (2 vizinhas + 2 do anel) com caciques, fora d\'água', wd.chiefs === 4 && wd.huts === 16 && wd.water === 0 && wd.inb, JSON.stringify(wd));
 
   // visitar e abrir diálogo pela interface
   await G(() => { const g = TEX.Game, c = g.npcs.filter(n => n.id === 'itamar')[0]; g.debugTeleport(c.x - 1.2, c.z); g.ui.dialog(c); });
@@ -107,9 +107,9 @@ function check(n, ok, extra) { res.push(ok); console.log((ok ? 'PASS' : 'FAIL') 
 
   // persistência
   const per = await G(() => { const g = TEX.Game; g.save(true); g.loadGame(1); return [g.tribe('itamar').ally, g.tribe('itamar').rel, g.npcs.filter(n => n.chief).length, g.tribeStructs.filter(s => !s.poi).length]; });
-  check('Aliança e confiança sobrevivem a salvar/carregar', per[0] === true && per[1] >= 60 && per[2] === 2 && per[3] === 8, JSON.stringify(per));
+  check('Aliança e confiança sobrevivem a salvar/carregar', per[0] === true && per[1] >= 60 && per[2] === 4 && per[3] === 16, JSON.stringify(per));
   const mig = await G(() => { const g = TEX.Game, s = JSON.parse(g.exportSave()); delete s.tribes; delete s.stats.visit; delete s.stats.gifts; delete s.stats.sold; delete s.stats.alliance; delete s.stats.houses; g.importSave(JSON.stringify(s), 2); g.loadGame(2); return [typeof g.state.tribes, g.state.stats.gifts, g.npcs.filter(n => n.chief).length]; });
-  check('Save antigo sem povos migra', mig[0] === 'object' && mig[1] === 0 && mig[2] === 2, JSON.stringify(mig));
+  check('Save antigo sem povos migra', mig[0] === 'object' && mig[1] === 0 && mig[2] === 4, JSON.stringify(mig));
 
   console.log('ERROS JS:', JSON.stringify(errors));
   const n = res.filter(Boolean).length; console.log('RESUMO CAPÍTULO IV: ' + n + '/' + res.length);

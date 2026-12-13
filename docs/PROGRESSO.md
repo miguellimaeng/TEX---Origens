@@ -242,3 +242,11 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - **Sucessão suave**: se você desmaia tendo pelo menos 1 herdeiro, ele assume a aldeia e você se recupera melhor (85% da vida, fome/sede ≥ 60) em vez de 60%/35. O contador `dynasty.successions` é salvo (saves antigos migram).
 - **Limite honesto:** não é sucessão de personagem (não se joga como o herdeiro, não há morte definitiva nem troca de protagonista). O herdeiro e o cônjuge não são personagens com aparência própria além de um humano genérico com as cores do povo.
 - `tests/marry.js`: 16/16 (inclui cônjuge, cuidados 1x/dia, sucessão). O diálogo do cônjuge foi conferido por leitura de código, não clicado.
+
+## Novidades da 0.25 — Aldeias e biomas do anel externo
+
+- **Duas novas aldeias** no anel (fora dos 80 m originais): **Povo do Cerrado** (Cacique Tibiriçá, a oeste) e **Povo da Várzea** (Cacique Potira, a leste). Cada uma tem 3 casas, fogueira e um líder com tudo das outras aldeias: presentear, comerciar, **aliança** e **casamento** (cônjuges Janaína e Ubiratã). Aparecem na aba Aldeia e no minimapa/diálogos como as demais.
+- São criadas **depois** dos locais de interesse e escolhem um ponto a ≥ 26 m deles, para não sobrepor ruínas/acampamentos; os locais **mantêm as mesmas posições** de antes (verificado ao recarregar o save). Em 6 mundos sorteados as aldeias ficaram sempre dentro dos limites, em terra firme e longe dos locais.
+- **Biomas visuais**: o chão do anel muda de cor com transição suave: **Cerrado** seco/amarelado a oeste e **Várzea** verde-azulada úmida a leste (só cor do chão; a vegetação e o relevo seguem iguais).
+- Ajuste de teste: `tests/chapter4.js` agora espera 4 povos/16 casas. `tests/biomes.js`: 9/9.
+- Limites: os biomas são só tinta de chão (sem fauna, vegetação ou clima próprios); economia/tributos com 4 povos **não foram reequilibrados**; só Chromium de computador.
