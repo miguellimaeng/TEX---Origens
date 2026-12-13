@@ -1,6 +1,6 @@
 # Checkpoint de avanço — TEX Origins
 
-**Versão:** 0.13.0-proto · **Avanço físico estimado: 85 % (single-player completo; faltam Telegram/multiplayer e teste em aparelhos reais)** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.7 foi enviada ao GitHub; a 0.8 foi enviada; a 0.9 foi enviada; a 0.10 foi enviada; a 0.11 foi enviada e o deploy da Vercel conferido como READY (commit 4926efe, assim como 0.4 a 0.10); a 0.12 sobe com este commit.
+**Versão:** 0.14.0-proto · **Avanço físico estimado: 85 % (single-player completo; faltam Telegram/multiplayer e teste em aparelhos reais)** · **Publicação:** GitHub `miguellimaeng/TEX---Origens` (branch `main`) ligado ao projeto Vercel `tex-origins`; cada envio para `main` publica automaticamente. A 0.2 e a 0.3 foram publicadas e conferidas; a 0.7 foi enviada ao GitHub; a 0.8 foi enviada; a 0.9 foi enviada; a 0.10 foi enviada; a 0.11 foi enviada e o deploy da Vercel conferido como READY (commit 4926efe, assim como 0.4 a 0.10); a 0.12 sobe com este commit.
 
 O cálculo usa os pesos da especificação e conta apenas o que está **implementado e testado**:
 
@@ -165,3 +165,11 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 ## Decisão do dono do projeto
 
 - **Telegram Mini App adiado** por decisão do dono: o jogo segue como web (navegador/PWA-less) por enquanto. O código mantém a detecção condicional do Telegram em `compat.js`, sem depender dele.
+
+## Novidades da 0.14 — Mundo maior e mapa do Brasil ampliado (feedback do teste no celular)
+
+- **Mundo jogável de 160×160 para 260×260** (≈2,6× a área): ~1.500 recursos novos (árvores, palmeiras, pedras, arbustos) e ~2.200 elementos decorativos no anel novo. A região original é gerada de forma idêntica, então **saves antigos continuam válidos** (verificado em `tests/world.js` comparando com o gerador antigo).
+- Os sorteios de animais, aldeias e invasores passaram a usar a área toda automaticamente. O minimapa continua mostrando 64 unidades ao redor.
+- **Mapa do Brasil**: no celular horizontal o mapa ocupa mais da tela (mapa à esquerda, informações à direita) e há o botão **Ampliar mapa (tela cheia)** que usa a tela toda.
+- Não há ainda conteúdo novo exclusivo do anel (aldeias, ruínas, biomas distintos); só mais floresta, rio, pedras e caça. Desempenho medido apenas em Chromium de computador (geração do mundo ≈10 ms); **não** medido em celular.
+- `tests/world.js`: 8/8.

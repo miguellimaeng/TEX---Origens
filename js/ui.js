@@ -353,7 +353,13 @@
     return names[ns + ew] || 'perto';
   }
   /* posicao da missao atual na campanha (0 = Capitulo I) */
-  var mapSel = null;
+  var mapSel = null, mapFull = false;
+  /* tamanho do mapa do Brasil em px: aproveita a tela toda no modo ampliado */
+  function mapPx() {
+    var w = window.innerWidth || 800, h = window.innerHeight || 400;
+    if (w > h) { return Math.floor(Math.min(w * 0.58, (h - 16) * 8 / 7)); }
+    return Math.floor(Math.min(w - 20, (h - 16) * 8 / 7));
+  }
   function questIndex() {
     for (var i = 0; i < D.QUESTS.length; i++) { if (D.QUESTS[i].id === G.state.quest.id) { return i; } }
     return 0;
@@ -367,14 +373,17 @@
       return '<div class="sec">Mapa estratégico do Brasil</div><div class="note">O mapa é liberado ao concluir o Capítulo IV (Povos do rio). Quando seu povo ganhar aliados, você poderá explorar os 26 estados e o Distrito Federal.</div>';
     }
     if (!mapSel || !G.stateDef(mapSel)) { mapSel = st.map.home; }
-    h += '<div class="sec">Mapa estratégico do Brasil</div><div class="note">Mosaico dos 26 estados e do DF (posição aproximada). Explorados: ' + G.mapCount('explored') + ' / ' + D.STATES.length + ' · Aliados: ' + G.mapCount('allied') + ' · Tributo diário: +' + G.mapTribute() + ' colares.</div>';
-    h += '<div class="mapbox"><div class="mapsq"><div class="mapgrid">';
+    var hdr = '';
+    hdr += '<div class="seg"><button class="btn gold" data-act="mapfull">' + (mapFull ? 'Voltar às abas' : 'Ampliar mapa (tela cheia)') + '</button></div>';
+    hdr += '<div class="sec">Mapa estratégico do Brasil</div><div class="note">Mosaico dos 26 estados e do DF (posição aproximada). Explorados: ' + G.mapCount('explored') + ' / ' + D.STATES.length + ' · Aliados: ' + G.mapCount('allied') + ' · Tributo diário: +' + G.mapTribute() + ' colares.</div>';
+    if (!mapFull) { h += hdr; hdr = ''; }
+    h += '<div class="maprow"><div class="mapcol"' + (mapFull ? ' style="width:' + mapPx() + 'px;max-width:none;-webkit-flex:0 0 auto;flex:0 0 auto"' : '') + '><div class="mapbox"><div class="mapsq"><div class="mapgrid">';
     for (i = 0; i < D.STATES.length; i++) {
       d = D.STATES[i]; s = G.stateStatus(d.id);
       var known = s !== 'unknown', col = D.REGIONS[d.reg].col;
       h += '<button class="mtile ' + s + (d.id === mapSel ? ' sel' : '') + '" data-act="mapsel" data-id="' + d.id + '" style="left:' + (d.c * tw) + '%;top:' + (d.r * th) + '%;width:' + tw + '%;height:' + th + '%;' + (known ? 'background:' + col + ';' : '') + '"><span class="mi">' + (known || s === 'frontier' ? d.id : '') + '</span><span class="ms">' + MAP_ICON[s] + '</span></button>';
     }
-    h += '</div></div></div>';
+    h += '</div></div></div></div><div class="mapinfo">' + hdr;
     sel = G.stateDef(mapSel); s = G.stateStatus(sel.id);
     h += '<div class="list-row"><div class="tx"><b>' + (s === 'unknown' ? 'Território desconhecido' : esc(sel.name)) + '</b>' +
       '<div>' + MAP_STATUS[s] + (s !== 'unknown' ? ' · ' + D.REGIONS[sel.reg].name : '') + '</div>';
@@ -393,6 +402,7 @@
     h += '</div>';
     if (s === 'explored') { h += '<button class="btn ' + (G.attackWhy(sel.id) ? 'off' : 'red') + '" data-act="attack" data-id="' + sel.id + '">Atacar</button>'; }
     h += '</div>';
+    h += '</div></div>';
     h += '<div class="note">Legenda: ⚑ conquistado · ★ seu território · ✔ aliado · • explorado · ? ao alcance · cores = regiões (Norte, Nordeste, Centro-Oeste, Sudeste, Sul). Treine tropas na aba Exército para conquistar.</div>';
     return h;
   }
@@ -558,7 +568,7 @@
     $('modal').classList.remove('hidden');
     renderModal();
   }
-  function closeModal() { modalOpen = false; $('modal').classList.add('hidden'); stopTouchTest(); }
+  function closeModal() { modalOpen = false; mapFull = false; $('modal').querySelector('.modal-box').className = 'modal-box'; $('modal').classList.add('hidden'); stopTouchTest(); }
   function costHtml(cost) {
     var h = '', first = true;
     for (var k in cost) {
@@ -578,6 +588,8 @@
       tabs += '<button class="tab' + (TABS[i][0] === modalTab ? ' sel' : '') + '" data-act="tab" data-id="' + TABS[i][0] + '">' + TABS[i][1] + '</button>';
     }
     $('tabs').innerHTML = tabs;
+    if (modalTab !== 'map') { mapFull = false; }
+    $('modal').querySelector('.modal-box').className = 'modal-box' + (mapFull ? ' full' : '');
     /* mantem a aba ativa visivel quando o menu rola na horizontal */
     var selTab = $('tabs').querySelector('.sel');
     if (selTab) { $('tabs').scrollLeft = Math.max(0, selTab.offsetLeft - 24); }
@@ -765,6 +777,7 @@
       case 'wfire': G.dismissWorker(parseInt(id, 10)); renderModal(); break;
       case 'recruit': G.recruitWarrior(); renderModal(); break;
       case 'research': G.research(id); renderModal(); break;
+      case 'mapfull': mapFull = !mapFull; renderModal(); break;
       case 'mapsel': mapSel = id; renderModal(); break;
       case 'heir': G.haveHeir(); renderModal(); break;
       case 'train': G.train(id); renderModal(); break;

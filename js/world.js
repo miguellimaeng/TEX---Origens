@@ -5,7 +5,8 @@
   'use strict';
   var T = window.TEX;
   var Wd = T.World = {};
-  var HS = Wd.HS = 80; // meia-largura da regiao (160 x 160 unidades)
+  var HS0 = 80;                // regiao original (160 x 160): a geracao dela NAO muda, para manter saves antigos validos
+  var HS = Wd.HS = 130;        // meia-largura total da regiao (260 x 260 unidades)
 
   /* ---------- grade espacial ---------- */
   function Grid(cell) { this.cell = cell; this.m = {}; this.out = []; }
@@ -86,8 +87,8 @@
     /* arvores: mais densas longe da origem e nas bordas */
     var treeTarget = 640, placed = 0;
     for (tries = 0; tries < 9000 && placed < treeTarget; tries++) {
-      var x = (rnd() * 2 - 1) * (HS - 1.5), z = (rnd() * 2 - 1) * (HS - 1.5);
-      var edge = Math.max(Math.abs(x), Math.abs(z)) > HS - 14;
+      var x = (rnd() * 2 - 1) * (HS0 - 1.5), z = (rnd() * 2 - 1) * (HS0 - 1.5);
+      var edge = Math.max(Math.abs(x), Math.abs(z)) > HS0 - 14;
       var dS = Math.sqrt((x - Wd.START.x) * (x - Wd.START.x) + (z - Wd.START.z) * (z - Wd.START.z));
       /* clareira inicial e acesso ao rio mais limpos */
       if (dS < 11 && !edge) { continue; }
@@ -108,7 +109,7 @@
     /* pedras: mais perto do rio e em afloramentos */
     var rockTarget = 130; placed = 0;
     for (tries = 0; tries < 5000 && placed < rockTarget; tries++) {
-      var rx = (rnd() * 2 - 1) * (HS - 3), rz = (rnd() * 2 - 1) * (HS - 3);
+      var rx = (rnd() * 2 - 1) * (HS0 - 3), rz = (rnd() * 2 - 1) * (HS0 - 3);
       if (!farFromStart(rx, rz, 8.5)) { continue; }
       var ter2 = Wd.terrainAt(rx, rz);
       if (ter2 === TERRAIN.WATER) { continue; }
@@ -136,7 +137,7 @@
     /* arbustos com frutas */
     placed = 0;
     for (tries = 0; tries < 4000 && placed < 90; tries++) {
-      var bx = (rnd() * 2 - 1) * (HS - 3), bz = (rnd() * 2 - 1) * (HS - 3);
+      var bx = (rnd() * 2 - 1) * (HS0 - 3), bz = (rnd() * 2 - 1) * (HS0 - 3);
       var t3 = Wd.terrainAt(bx, bz);
       if (t3 !== TERRAIN.GRASS) { continue; }
       if (!farFromStart(bx, bz, 8.5)) { continue; }
@@ -152,7 +153,7 @@
 
     /* vegetacao decorativa (sem colisao) */
     for (tries = 0; tries < 4500 && world.decor.length < 1300; tries++) {
-      var gx = (rnd() * 2 - 1) * HS, gz = (rnd() * 2 - 1) * HS;
+      var gx = (rnd() * 2 - 1) * HS0, gz = (rnd() * 2 - 1) * HS0;
       var t4 = Wd.terrainAt(gx, gz);
       if (t4 === TERRAIN.WATER) { continue; }
       var kind = rnd() < 0.12 ? 'flower' : 'grass';
@@ -161,9 +162,58 @@
       world.decorGrid.add(world.decor[world.decor.length - 1]);
     }
 
+
+    /* ---- expansao (v0.14): anel novo ao redor da regiao original; usa o mesmo rng DEPOIS de tudo, ids novos ---- */
+    function inRing(x, z) { return Math.abs(x) > HS0 || Math.abs(z) > HS0; }
+    function ringPoint() {
+      var x, z;
+      do { x = (rnd() * 2 - 1) * (HS - 1.5); z = (rnd() * 2 - 1) * (HS - 1.5); } while (!inRing(x, z));
+      return { x: x, z: z };
+    }
+    placed = 0;
+    for (tries = 0; tries < 16000 && placed < 1100; tries++) {
+      var q = ringPoint(), qedge = Math.max(Math.abs(q.x), Math.abs(q.z)) > HS - 14;
+      var qt = Wd.terrainAt(q.x, q.z);
+      if (qt === TERRAIN.WATER || qt === TERRAIN.DIRT) { continue; }
+      if (qt === TERRAIN.SAND && rnd() < 0.6) { continue; }
+      var qd = 0.5 + 0.5 * Math.sin(q.x * 0.09 + 2.1) * Math.sin(q.z * 0.08 + 0.6);
+      if (!qedge && rnd() > 0.25 + qd * 0.9) { continue; }
+      var qs = 0.85 + rnd() * 0.7, qpalm = (qt === TERRAIN.SAND || Wd.riverDist(q.x, q.z) < 9) && rnd() < 0.45;
+      if (!free(q.x, q.z, 0.9 * qs)) { continue; }
+      addRes(qpalm ? 'palm' : 'tree', q.x, q.z, 0.55 * qs, { sc: qs, maxhp: 3, yield: qpalm ? 2 : 4 });
+      placed++;
+    }
+    placed = 0;
+    for (tries = 0; tries < 8000 && placed < 230; tries++) {
+      var r2 = ringPoint();
+      if (Wd.terrainAt(r2.x, r2.z) === TERRAIN.WATER) { continue; }
+      if (Wd.riverDist(r2.x, r2.z) >= 7 && rnd() < 0.55) { continue; }
+      var r2s = 0.7 + rnd() * 0.9;
+      if (!free(r2.x, r2.z, 0.8 * r2s)) { continue; }
+      addRes('rock', r2.x, r2.z, 0.75 * r2s, { sc: r2s, maxhp: 3, yield: 3 });
+      placed++;
+    }
+    placed = 0;
+    for (tries = 0; tries < 8000 && placed < 160; tries++) {
+      var b2 = ringPoint();
+      if (Wd.terrainAt(b2.x, b2.z) !== TERRAIN.GRASS || !free(b2.x, b2.z, 0.6)) { continue; }
+      addRes('bush', b2.x, b2.z, 0.45, { sc: 0.8 + rnd() * 0.5, maxhp: 1, yield: 3 });
+      placed++;
+    }
+    var decorBefore = world.decor.length;
+    for (tries = 0; tries < 12000 && world.decor.length < decorBefore + 2200; tries++) {
+      var g2 = ringPoint();
+      var g2t = Wd.terrainAt(g2.x, g2.z);
+      if (g2t === TERRAIN.WATER) { continue; }
+      var g2k = rnd() < 0.12 ? 'flower' : 'grass';
+      if (g2t === TERRAIN.SAND && g2k === 'flower') { continue; }
+      world.decor.push({ x: g2.x, z: g2.z, kind: g2k, c: (rnd() * 3) | 0, sc: 0.6 + rnd() * 0.8, rot: rnd() * 6.28 });
+      world.decorGrid.add(world.decor[world.decor.length - 1]);
+    }
+
     /* montanhas distantes (cenario) */
-    for (i = 0; i < 26; i++) {
-      var side = i % 4, t = (i / 26) * 4 % 1;
+    for (i = 0; i < 34; i++) {
+      var side = i % 4, t = (i / 34) * 4 % 1;
       var px2, pz2, off = HS + 28 + rnd() * 18;
       var along = (rnd() * 2 - 1) * (HS + 40);
       if (side === 0) { px2 = along; pz2 = -off; }
