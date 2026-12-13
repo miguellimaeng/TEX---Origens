@@ -463,8 +463,9 @@
   /* ---------- dinastia ---------- */
   function dynastyHtml() {
     var st = G.state, h = '', i, g, v;
-    h += '<div class="sec">Dinastia de ' + esc(st.name) + '</div><div class="note">Herdeiros: ' + st.dynasty.heirs + ' / ' + D.DYN.maxHeirs + ' · cada herdeiro rende +' + D.DYN.heirPrestige + ' prestígio por dia · eventos vividos: ' + st.dynasty.events + '</div>';
+    h += '<div class="sec">Dinastia de ' + esc(st.name) + '</div><div class="note">Herdeiros: ' + st.dynasty.heirs + ' / ' + G.maxHeirs() + ' · cada herdeiro rende +' + D.DYN.heirPrestige + ' prestígio por dia · eventos vividos: ' + st.dynasty.events + '</div>';
     h += '<div class="list-row"><div class="tx"><b>Cerimônia de herdeiro</b><div class="note">Custo: ' + costHtml(D.DYN.heirCost) + '</div></div><button class="btn ' + (G.heirWhy() ? 'off' : 'gold') + '" data-act="heir">Ter herdeiro</button></div>';
+    h += '<div class="note">' + (st.dynasty.spouse ? 'Casamento: ' + esc(G.tribeDef(st.dynasty.spouse).tribe) + ' (+' + D.MARRY.dailyPrest + ' prestígio por dia, +' + D.MARRY.extraHeirs + ' vaga de herdeiro)' : 'Casamento: ainda não. Case com o líder de um povo aliado para ganhar prestígio e uma vaga de herdeiro.') + '</div>';
     h += '<div class="note">Locais vasculhados (ruínas e acampamentos no mundo distante): ' + st.stats.pois + ' / ' + G.pois.length + '. Cuidado: onças guardam esses lugares.</div>';
     h += '<div class="sec">Objetivos da Ascensão' + (st.dynasty.won ? ' — CONCLUÍDOS' : '') + '</div>';
     for (i = 0; i < D.GOALS.length; i++) {
@@ -519,6 +520,7 @@
       { t: 'Vender mercadorias', fn: function () { sellDialog(n); } },
       { t: 'Comprar', fn: function () { buyDialog(n); } }
     ];
+    if (t.ally && !st.dynasty.spouse) { btns.push({ t: 'Propor casamento (' + D.MARRY.cost.shell + ' colares, ' + D.MARRY.cost.manioc + ' mandioca)', fn: function () { if (G.marry(n.id)) { chiefDialog(n); } } }); }
     if (!t.ally) { btns.push({ t: 'Propor aliança', fn: function () { if (G.proposeAlliance(n.id)) { chiefDialog(n); } else { toast(G.allyWhy(n.id)); } } }); }
     btns.push({ t: 'Despedir-se', fn: function () {} });
     openDialog(n.name, text, btns);

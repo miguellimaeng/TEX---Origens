@@ -57,7 +57,7 @@
       stats: { wood: 0, stone: 0, tools: 0, food: 0, river: 0, site: 0, house: 0, fire: 0, rest: 0, kills: 0, steps: 0, workshop: 0, tools2: 0, farmbuilt: 0, planted: 0, harvest: 0, fish: 0, storage: 0, stored: 0, camp: 0, warriors: 0, raid: 0, raiders: 0, visit: 0, gifts: 0, sold: 0, houses: 0, alliance: 0, hall: 0, techs: 0, pop: 0, monument: 0, met: 0, choice: 0, resolved: 0, conquered: 0, pois: 0, dog: 0 },
       quest: { id: 'q_abrigo', done: false },
       res: {}, structs: [], flags: {}, nextStructId: 1, workers: [], nextWorkerId: 1, warriors: [], nextWarriorId: 1, raid: { state: 'idle', t: 0, left: 0 }, tribes: {}, techs: {}, war: { state: 'idle', left: 0 },
-      map: newMap(civ.id), pois: {}, dog: { has: false }, army: { lanc: 0, arq: 0, clav: 0 }, dynasty: { heirs: 0, events: 0, won: false }
+      map: newMap(civ.id), pois: {}, dog: { has: false }, army: { lanc: 0, arq: 0, clav: 0 }, dynasty: { heirs: 0, events: 0, won: false, spouse: '' }
     };
   }
 
@@ -121,7 +121,8 @@
     if (!s.dog) { s.dog = { has: false }; }
     if (typeof s.stats.dog !== 'number') { s.stats.dog = 0; }
     if (typeof s.stats.pois !== 'number') { s.stats.pois = 0; }
-    if (!s.dynasty) { s.dynasty = { heirs: 0, events: 0, won: false }; }
+    if (!s.dynasty) { s.dynasty = { heirs: 0, events: 0, won: false, spouse: '' }; }
+    if (typeof s.dynasty.spouse !== 'string') { s.dynasty.spouse = ''; }
     if (!s.army) { s.army = { lanc: 0, arq: 0, clav: 0 }; }
     if (typeof s.stats.conquered !== 'number') { s.stats.conquered = 0; }
     if (typeof s.player.sp !== 'number') {
@@ -1246,9 +1247,28 @@
     }
   }
   /* ---- dinastia, eventos e vitoria (Etapas 10-11) ---- */
+  G.maxHeirs = function () { return D.DYN.maxHeirs + (G.state.dynasty.spouse ? D.MARRY.extraHeirs : 0); };
+  /* casamento diplomatico com um povo aliado: +prestigio, +1 vaga de herdeiro e prestigio diario */
+  G.marryWhy = function (id) {
+    var st = G.state, t = G.tribe(id);
+    if (st.dynasty.spouse) { return 'Sua casa já selou um casamento.'; }
+    if (!t.ally) { return 'Só é possível casar com um povo aliado.'; }
+    if (!G.canAfford(D.MARRY.cost)) { return 'Faltam presentes de casamento: ' + D.MARRY.cost.shell + ' colares e ' + D.MARRY.cost.manioc + ' mandioca.'; }
+    return '';
+  };
+  G.marry = function (id) {
+    var st = G.state, why = G.marryWhy(id), k, t;
+    if (why) { G.ui.toast(why); return false; }
+    for (k in D.MARRY.cost) { if (D.MARRY.cost.hasOwnProperty(k)) { st.inv[k] -= D.MARRY.cost[k]; } }
+    st.dynasty.spouse = id; t = G.tribe(id); t.rel = 100;
+    st.player.prestige += D.MARRY.prest; st.player.rep += D.MARRY.rep; G.addXp(80);
+    if (G.sound) { G.sound('quest'); }
+    G.ui.toast('Casamento selado com o ' + G.tribeDef(id).tribe + '! A dinastia ganha prestígio e uma vaga de herdeiro.');
+    G.checkVictory(); G.ui.refresh(); G.save(false); return true;
+  };
   G.heirWhy = function () {
     var st = G.state;
-    if (st.dynasty.heirs >= D.DYN.maxHeirs) { return 'Sua dinastia já tem herdeiros demais.'; }
+    if (st.dynasty.heirs >= G.maxHeirs()) { return 'Sua dinastia já tem herdeiros demais.'; }
     if (!G.canAfford(D.DYN.heirCost)) { return 'Faltam 20 colares e 10 mandioca para a cerimônia.'; }
     return '';
   };
@@ -1294,6 +1314,7 @@
   function dailyEvent() {
     var st = G.state, ev;
     if (st.dynasty.heirs > 0) { st.player.prestige += st.dynasty.heirs * D.DYN.heirPrestige; }
+    if (st.dynasty.spouse) { st.player.prestige += D.MARRY.dailyPrest; }
     G.checkVictory();
     if (Math.random() < D.DYN.eventChance && G.ui.event) { ev = D.EVENTS[Math.floor(Math.random() * D.EVENTS.length)]; G.ui.event(ev); }
   }

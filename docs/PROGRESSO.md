@@ -228,3 +228,10 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - Ajustes → **Som** (Ligado/Desligado, salvo). O áudio só é criado no primeiro toque/clique (regra dos navegadores móveis).
 - `tests/audio.js`: 7/7 — confirma suporte, ganchos, ligar/desligar e ausência de exceções. **Eu não consigo ouvir:** volume, timbre e se soa bem são **não avaliados**; e **não testei em iPhone/iPad/iOS 10** (usa o prefixo `webkitAudioContext`, em teoria compatível). Se o som atrapalhar em aparelho fraco, é só desligar em Ajustes.
 - Observação de teste: `tests/acceptance.js` falhou 2 checks (comida) em 1 de 4 rodadas, depois passou 3 de 3 — instabilidade no mundo sorteado, **causa não identificada** (hipótese não confirmada: o cão vira-lata ou uma onça perto do arbusto). Vale investigar.
+
+## Novidades da 0.23 — Casamento diplomático
+
+- Com um povo **aliado**, o líder oferece **Propor casamento** (12 colares + 8 mandioca). Um casamento por dinastia. Efeitos: +12 prestígio, +6 reputação, confiança do povo vai a 100, **+1 vaga de herdeiro** (3 → 4) e **+1 prestígio por dia**. A aba Dinastia mostra o casamento. Entra no save (saves antigos migram com cônjuge vazio).
+- `tests/marry.js`: 11/11 (regras, custos, efeitos, aba, migração). O botão no diálogo do líder foi conferido **só por leitura de código**, não clicado em teste; o prestígio diário não foi testado ao virar o dia.
+- Sucessão (herdeiro assumir quando o jogador cai) **não foi implementada**: nada muda ao desmaiar. O cônjuge não aparece como personagem no mundo.
+- Investigação da falha instável do acceptance: em 14 mundos novos, o alvo ao lado do arbusto sempre foi "coletar" (hipótese do cão/onça no alvo **não reproduzida**). Causa segue desconhecida.
