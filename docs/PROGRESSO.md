@@ -215,3 +215,9 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - Só no perfil **Avançado** (computadores; flag `fx` em `S.QUALITY`): **sol** com brilho e **lua** que cruzam o céu, **nuvens** à deriva, **tom quente** no amanhecer/entardecer, **tom azulado** à noite e **vinheta** nas bordas. Os perfis Legado e Equilibrado **não mudam** (nenhum custo extra nos aparelhos antigos).
 - `tests/gfx.js`: 5/5 (renderiza os 3 perfis em 4 horários sem erro). Avaliei por capturas de tela no Chromium de computador (entardecer, manhã, noite).
 - Limites: o visual de referência (o jogo *Never Be Alone*) **não pôde ser visto por mim**; ajustei por estética de sobrevivência em geral. Sol/lua/nuvens só foram verificados por ausência de erro, não por captura olhando para o céu. Desempenho do perfil Avançado só em computador.
+
+## Novidades da 0.21 — Detalhes nos personagens
+
+- Nos perfis **Equilibrado** e **Avançado** (flag `detail`), todo humano ganha botas, cinto, colar, faixa na cabeça e olhos (7 peças extras). O perfil **Legado** não muda.
+- Avaliado por captura de tela no Chromium de computador; custo de desempenho em celular **não medido** (são ~7 malhas a mais por pessoa). Se o Equilibrado ficar pesado num aparelho, basta pôr `detail: false` em `S.QUALITY.balanced`.
+- Não alterei animais (a onça já tinha manchas) nem construções.

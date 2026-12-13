@@ -9,9 +9,9 @@
 
   /* ---------- perfis graficos ---------- */
   var QUALITY = {
-    legacy:   { id: 'legacy',   name: 'Legado',     dd: 27, scale: 0.55, tile: 3, near: 10, decorR: 12, shadows: false, stars: false, glow: false, fx: false, maxDpr: 1 },
-    balanced: { id: 'balanced', name: 'Equilibrado', dd: 42, scale: 0.85, tile: 3, near: 15, decorR: 20, shadows: true, stars: true, glow: true, fx: false, maxDpr: 1.5 },
-    advanced: { id: 'advanced', name: 'Avançado',   dd: 62, scale: 1.0, tile: 3, near: 22, decorR: 30, shadows: true, stars: true, glow: true, fx: true, maxDpr: 2 }
+    legacy:   { id: 'legacy',   name: 'Legado',     dd: 27, scale: 0.55, tile: 3, near: 10, decorR: 12, shadows: false, stars: false, glow: false, fx: false, detail: false, maxDpr: 1 },
+    balanced: { id: 'balanced', name: 'Equilibrado', dd: 42, scale: 0.85, tile: 3, near: 15, decorR: 20, shadows: true, stars: true, glow: true, fx: false, detail: true, maxDpr: 1.5 },
+    advanced: { id: 'advanced', name: 'Avançado',   dd: 62, scale: 1.0, tile: 3, near: 22, decorR: 30, shadows: true, stars: true, glow: true, fx: true, detail: true, maxDpr: 2 }
   };
   S.QUALITY = QUALITY;
   S.q = QUALITY.balanced;
@@ -48,7 +48,7 @@
     palmLeaf: [[78, 160, 64], [96, 176, 76]],
     rock: [[[132, 132, 138]], [[120, 124, 132]], [[142, 136, 128]]],
     bush: [[52, 122, 60]], berry: [[196, 40, 64]],
-    wood: [[160, 112, 66], [176, 126, 76], [110, 76, 44]], thatch: [[204, 174, 86], [220, 190, 100]], dark: [[50, 34, 20]],
+    wood: [[160, 112, 66], [176, 126, 76], [110, 76, 44]], thatch: [[204, 174, 86], [220, 190, 100]], dark: [[50, 34, 20]], belt: [[110, 74, 40]], gold: [[226, 184, 70]],
     stoneFloor: [[150, 148, 144], [170, 168, 160]],
     fire: [[250, 120, 30], [255, 220, 90]], ember: [[60, 44, 36]],
     cap: [[150, 108, 70]], capHead: [[168, 124, 84]],
@@ -351,6 +351,15 @@
     part(n++, M.boxUp, 0, 1.62 + y, -0.02, 0.42, 0.14, 0.42, 0, [pal.hair]);
     part(n++, M.boxUp, 0, 1.28 + y, -0.14, 0.38, 0.4, 0.12, 0, [pal.hair]);
     part(n++, M.boxHang, -0.31, 1.4 + y, 0, 0.13, 0.62, 0.13, armL, legC);
+    if (S.q.detail) {                                    /* detalhes (Equilibrado/Avancado): pes, olhos, cinto, colar, faixa */
+      part(n++, M.boxUp, -0.12, 0.0 + y, 0.05, 0.17, 0.08, 0.27, 0, C.dark);
+      part(n++, M.boxUp, 0.12, 0.0 + y, 0.05, 0.17, 0.08, 0.27, 0, C.dark);
+      part(n++, M.boxUp, 0, 0.9 + y, 0, 0.49, 0.07, 0.29, 0, C.belt);
+      part(n++, M.boxUp, 0, 1.2 + y, 0.13, 0.09, 0.11, 0.04, 0, C.gold);
+      part(n++, M.boxUp, -0.08, 1.5 + y, 0.215, 0.05, 0.05, 0.03, 0, C.dark);
+      part(n++, M.boxUp, 0.08, 1.5 + y, 0.215, 0.05, 0.05, 0.03, 0, C.dark);
+      part(n++, M.boxUp, 0, 1.56 + y, 0, 0.47, 0.05, 0.47, 0, [pal.cloth2 || pal.cloth]);
+    }
     var toolIdx = -1;
     part(n++, M.boxHang, 0.31, 1.4 + y, 0, 0.13, 0.62, 0.13, armR, legC);
     var armIdx = n - 1;
