@@ -221,3 +221,10 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - Nos perfis **Equilibrado** e **Avançado** (flag `detail`), todo humano ganha botas, cinto, colar, faixa na cabeça e olhos (7 peças extras). O perfil **Legado** não muda.
 - Avaliado por captura de tela no Chromium de computador; custo de desempenho em celular **não medido** (são ~7 malhas a mais por pessoa). Se o Equilibrado ficar pesado num aparelho, basta pôr `detail: false` em `S.QUALITY.balanced`.
 - Não alterei animais (a onça já tinha manchas) nem construções.
+
+## Novidades da 0.22 — Som procedural
+
+- Novo `js/audio.js`: **sem arquivos de áudio** (tudo gerado por Web Audio): vento, pássaros de dia, grilos à noite, passos, machado/picareta, ataque, dano, coleta, pesca, latido do cão, torre e subida de capítulo (gancho `G.sound('quest')` ainda **não** ligado ao fim de missão).
+- Ajustes → **Som** (Ligado/Desligado, salvo). O áudio só é criado no primeiro toque/clique (regra dos navegadores móveis).
+- `tests/audio.js`: 7/7 — confirma suporte, ganchos, ligar/desligar e ausência de exceções. **Eu não consigo ouvir:** volume, timbre e se soa bem são **não avaliados**; e **não testei em iPhone/iPad/iOS 10** (usa o prefixo `webkitAudioContext`, em teoria compatível). Se o som atrapalhar em aparelho fraco, é só desligar em Ajustes.
+- Observação de teste: `tests/acceptance.js` falhou 2 checks (comida) em 1 de 4 rodadas, depois passou 3 de 3 — instabilidade no mundo sorteado, **causa não identificada** (hipótese não confirmada: o cão vira-lata ou uma onça perto do arbusto). Vale investigar.

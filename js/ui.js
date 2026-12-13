@@ -10,7 +10,7 @@
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  var settings = { quality: null, fps: false, fpv: false };
+  var settings = { quality: null, fps: false, fpv: false, sound: true };
   var screenName = 'title';
   var modalOpen = false, dialogOpen = false, modalTab = 'inv';
   var dialogActions = [];
@@ -55,7 +55,7 @@
   /* ---------- configuracoes ---------- */
   function loadSettings() {
     var raw = T.store.get('texorigins_settings');
-    try { if (raw) { var s = JSON.parse(raw); if (s) { settings.quality = s.quality || null; settings.fps = !!s.fps; settings.fpv = !!s.fpv; } } } catch (e) { /* padrao */ }
+    try { if (raw) { var s = JSON.parse(raw); if (s) { settings.quality = s.quality || null; settings.fps = !!s.fps; settings.fpv = !!s.fpv; settings.sound = s.sound !== false; } } } catch (e) { /* padrao */ }
     if (!settings.quality || !S.QUALITY[settings.quality]) {
       if (T.caps.legacy) { settings.quality = 'legacy'; }
       else if (!T.caps.touch && T.caps.cores >= 6) { settings.quality = 'advanced'; }
@@ -69,6 +69,11 @@
     saveSettings();
   }
   G.pitchRange = function () { return G.fpv ? [-0.6, 0.9] : [0.25, 1.2]; };
+  function applySound() { if (T.Audio) { T.Audio.setEnabled(settings.sound); } }
+  function unlockAudio() { if (T.Audio) { T.Audio.unlock(); } }
+  document.addEventListener('touchstart', unlockAudio, false);
+  document.addEventListener('mousedown', unlockAudio, false);
+  document.addEventListener('keydown', unlockAudio, false);
   function saveSettings() { T.store.set('texorigins_settings', JSON.stringify(settings)); }
   function applyQuality(id) {
     settings.quality = id; S.setQuality(id); saveSettings(); resize();
@@ -722,6 +727,7 @@
       body = '<div class="sec">Qualidade gráfica</div><div class="seg">';
       for (var qk in S.QUALITY) { if (S.QUALITY.hasOwnProperty(qk)) { body += '<button class="btn' + (settings.quality === qk ? ' sel' : '') + '" data-act="quality" data-id="' + qk + '">' + S.QUALITY[qk].name + '</button>'; } }
       body += '</div><div class="note">Legado: para iPad/iPhone antigos. Equilibrado: celulares e tablets atuais. Avançado: computadores.</div>';
+      body += '<div class="sec">Som</div><div class="seg"><button class="btn' + (settings.sound ? ' sel' : '') + '" data-act="sound" data-id="1">Ligado</button><button class="btn' + (!settings.sound ? ' sel' : '') + '" data-act="sound" data-id="0">Desligado</button></div><div class="note">Sons gerados pelo próprio jogo (vento, pássaros, passos, ferramentas). Se não ouvir nada, toque na tela uma vez; alguns navegadores só liberam o som após um toque.</div>';
       body += '<div class="sec">Câmera</div><div class="seg"><button class="btn' + (!settings.fpv ? ' sel' : '') + '" data-act="cam" data-id="3">3ª pessoa</button><button class="btn' + (settings.fpv ? ' sel' : '') + '" data-act="cam" data-id="1">1ª pessoa</button></div><div class="note">Na 1ª pessoa, arraste para olhar em volta. No computador, a tecla V alterna.</div>';
       body += '<div class="sec">Exibição</div><div class="seg"><button class="btn" data-act="fps">' + (settings.fps ? 'Ocultar' : 'Mostrar') + ' FPS</button><button class="btn" data-act="fullscreen">Tela cheia</button></div>';
       body += '<div class="note">No iPhone/iPad, use Compartilhar → "Adicionar à Tela de Início" para abrir em tela cheia.</div>';
@@ -802,6 +808,7 @@
       case 'wardismiss': G.dismissWarrior(parseInt(id, 10)); renderModal(); break;
       case 'build': closeModal(); G.startBuild(id); hudDirty = true; break;
       case 'quality': applyQuality(id); renderModal(); break;
+      case 'sound': settings.sound = id === '1'; applySound(); saveSettings(); if (settings.sound) { unlockAudio(); if (T.Audio) { T.Audio.play('pickup'); } } renderModal(); break;
       case 'cam': setFpv(id === '1'); renderModal(); break;
       case 'fps': settings.fps = !settings.fps; saveSettings(); T.setCls($('fps'), 'hidden', !settings.fps); renderModal(); break;
       case 'fullscreen': goFullscreen(); break;
@@ -1113,7 +1120,7 @@
   function boot() {
     loadSettings();
     R.init($('view'));
-    S.setQuality(settings.quality); G.fpv = settings.fpv; if (G.fpv) { G.cam.pitch = 0.05; }
+    S.setQuality(settings.quality); applySound(); G.fpv = settings.fpv; if (G.fpv) { G.cam.pitch = 0.05; }
     G.startDemo();
     bindButtons(); bindKeyboard(); bindJoystick(); bindCamera();
     window.addEventListener('resize', resize, false);

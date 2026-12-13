@@ -243,6 +243,7 @@
   function addItem(id, n, silent) {
     var st = G.state;
     st.inv[id] = (st.inv[id] || 0) + n;
+    if (!silent && G.sound) { G.sound('pickup'); }
     if (!silent) { floater(st.player.x, 2.4, st.player.z, '+' + n + ' ' + D.ITEMS[id].name, '#ffe9a8'); }
     G.ui.refresh();
   }
@@ -516,6 +517,7 @@
   G.attack = function () {
     if (!G.running || G.act || G.build || G.fade) { return; }
     startAct('attack', 0.5, null);
+    if (G.sound) { G.sound('attack'); }
   };
   G.equipped = function () {
     var a = G.act;
@@ -532,6 +534,7 @@
 
   function applyHit() {
     var a = G.act, st = G.state, p = st.player, r = a.target, i;
+    if ((a.type === 'chop' || a.type === 'mine') && G.sound) { G.sound(a.type); }
     if (a.type === 'chop') {
       if (r.dead) { return; }
       var dmg = (hasTool('axe') ? 1 : 0.5) * (1 + 0.25 * sk('lenhador'));
@@ -598,7 +601,7 @@
           G.ui.refresh(); return;
         }
         var nf = (Math.random() < 0.25 + st.attrs.sobrevivencia * 0.02) ? 2 : 1;
-        addItem('fish', nf); st.stats.fish = 1; st.stats.food += nf; G.addXp(8);
+        if (G.sound) { G.sound('fish'); } addItem('fish', nf); st.stats.fish = 1; st.stats.food += nf; G.addXp(8);
         G.ui.toast('Você pescou ' + nf + (nf > 1 ? ' peixes!' : ' peixe!')); checkQuest(); G.save(false);
       } else { floater(p.x, 2.2, p.z, 'Nada mordeu...', '#ddd'); }
     } else if (a.type === 'plant') {
@@ -650,7 +653,7 @@
 
   G.damagePlayer = function (n) {
     var p = G.state.player;
-    p.hp -= n; G.hurt = 0.4;
+    p.hp -= n; G.hurt = 0.4; if (G.sound) { G.sound('hurt'); }
     floater(p.x, 2.4, p.z, '-' + Math.round(n), '#ff6a6a');
     if (p.hp <= 0) { faint(); }
   };
@@ -1124,7 +1127,7 @@
     dx = p.x - d.x; dz = p.z - d.z; dist = Math.sqrt(dx * dx + dz * dz);
     if (dist > 20) { d.x = p.x + 1.5; d.z = p.z + 1.5; return; }
     near = enemiesNear(p.x, p.z, D.DOG.alertRange);
-    if (near.length && d.bark <= 0) { d.bark = 9; floater(d.x, 1.2, d.z, 'Au! Au!', '#ffe9a8'); G.ui.toast('O cão rosna: perigo por perto!'); }
+    if (near.length && d.bark <= 0) { d.bark = 9; floater(d.x, 1.2, d.z, 'Au! Au!', '#ffe9a8'); if (G.sound) { G.sound('bark'); } G.ui.toast('O cão rosna: perigo por perto!'); }
     tg = null;
     for (i = 0; i < near.length; i++) { if (near[i].d < D.DOG.fightRange * D.DOG.fightRange) { tg = near[i]; break; } }
     if (tg) {
@@ -1701,7 +1704,7 @@
         s.cd = (s.cd || 0) - dt;
         if (s.cd <= 0) {
           near = enemiesNear(s.x, s.z, D.DEF.towerRange);
-          if (near.length) { s.cd = D.DEF.towerEvery; s.shot = 0.25; hurtEnemy(near[0], D.DEF.towerDmg); } else { s.cd = 0.3; }
+          if (near.length) { s.cd = D.DEF.towerEvery; s.shot = 0.25; if (G.sound) { G.sound('tower'); } hurtEnemy(near[0], D.DEF.towerDmg); } else { s.cd = 0.3; }
         }
         if (s.shot > 0) { s.shot -= dt; }
       } else if (s.type === 'trap') {
@@ -1939,6 +1942,7 @@
     for (i = 0; i < G.raiders.length; i++) { if (!G.raiders[i].dead) { updateRaider(G.raiders[i], dt); } }
     updateDefenses(dt);
     updateDog(dt);
+    if (T.Audio) { T.Audio.update(dt, G.isNight() ? 1 : 0, moving, speedNow); }
     for (i = 0; i < G.animals.length; i++) {
       var an = G.animals[i];
       if (an.dead) {
