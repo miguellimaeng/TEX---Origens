@@ -201,10 +201,12 @@
     return { id: 'w' + w.id, wid: w.id, worker: true, task: w.task, name: w.name, role: 'Trabalhador', x: bx + 1.5, z: bz + 1.5, hx: bx, hz: bz, pal: workerPal(w.id),
       st: 'idle', t: 1, yaw: 0, phase: 0, mv: 0, act: 0, job: null, carry: null };
   }
-  function randomSpot(minFromStart, nearRiver) {
+  function randomSpot(minFromStart, nearRiver, region) {
     for (var i = 0; i < 80; i++) {
       var x, z;
-      if (nearRiver) {
+      if (region) {
+        x = region.xmin + Math.random() * (region.xmax - region.xmin); z = (Math.random() * 2 - 1) * (Wd.HS - 6);
+      } else if (nearRiver) {
         z = (Math.random() * 2 - 1) * (Wd.HS - 6);
         var side = Math.random() < 0.5 ? -1 : 1;
         x = Wd.riverX(z) + side * (Wd.riverHalf(z) + 1.5 + Math.random() * 5);
@@ -219,12 +221,13 @@
     }
     return { x: 20, z: 30 };
   }
-  function makeAnimal(kind) {
-    var p = kind === 'jaguar' ? randomSpot(38, false) : randomSpot(14, true);
+  function makeAnimal(kind, region) {
+    var p = region ? randomSpot(30, false, region) : (kind === 'jaguar' ? randomSpot(38, false) : randomSpot(14, true));
     var cap = kind === 'capybara';
-    var big = kind === 'tapir';
+    var big = kind === 'tapir', ema = kind === 'ema';
     if (big) { kind = 'capybara'; cap = true; }
-    return { kind: kind, big: big, x: p.x, z: p.z, yaw: Math.random() * 6.28, hp: big ? 70 : (cap ? 18 : 48), maxhp: big ? 70 : (cap ? 18 : 48), st: 'idle', t: Math.random() * 3, tx: p.x, tz: p.z, phase: 0, mv: 0, atk: 0, flash: 0, dead: false, respawn: 0, hostile: !cap, drop: big ? 6 : (cap ? 2 : 3), xp: big ? 60 : (cap ? 12 : 40) };
+    if (ema) { kind = 'capybara'; cap = true; }
+    return { kind: kind, big: big, ema: ema, region: region || null, x: p.x, z: p.z, yaw: Math.random() * 6.28, hp: big ? 70 : (ema ? 14 : (cap ? 18 : 48)), maxhp: big ? 70 : (ema ? 14 : (cap ? 18 : 48)), st: 'idle', t: Math.random() * 3, tx: p.x, tz: p.z, phase: 0, mv: 0, atk: 0, flash: 0, dead: false, respawn: 0, hostile: !cap, drop: big ? 6 : (ema ? 3 : (cap ? 2 : 3)), xp: big ? 60 : (ema ? 20 : (cap ? 12 : 40)) };
   }
   function spawnAnimals() {
     G.animals = [];
@@ -232,6 +235,10 @@
     for (i = 0; i < 10; i++) { G.animals.push(makeAnimal('capybara')); }
     for (i = 0; i < 4; i++) { G.animals.push(makeAnimal('jaguar')); }
     for (i = 0; i < 4; i++) { G.animals.push(makeAnimal('tapir')); }
+    /* fauna dos biomas do anel (v0.27) */
+    for (i = 0; i < D.BIOME.emas; i++) { G.animals.push(makeAnimal('ema', D.BIOME.cerrado)); }
+    for (i = 0; i < D.BIOME.capsVarzea; i++) { G.animals.push(makeAnimal('capybara', D.BIOME.varzea)); }
+    for (i = 0; i < D.BIOME.tapirsVarzea; i++) { G.animals.push(makeAnimal('tapir', D.BIOME.varzea)); }
     spawnPoiGuards();
   }
 
@@ -650,7 +657,7 @@
     var dr = an.drop + (sk('cacador') >= 3 ? 1 : 0);
     addItem('meat', dr); st.stats.food += dr; st.stats.kills++;
     G.addXp(an.xp);
-    G.ui.toast((an.kind === 'jaguar' ? 'Onça' : (an.big ? 'Anta' : 'Capivara')) + ' abatida: +' + dr + ' carne.');
+    G.ui.toast((an.kind === 'jaguar' ? 'Onça' : (an.big ? 'Anta' : (an.ema ? 'Ema' : 'Capivara'))) + ' abatida: +' + dr + ' carne.');
     checkQuest();
   }
 
@@ -998,7 +1005,7 @@
     if (a.kind === 'capybara') {
       if (d < 6 && a.st !== 'flee') { a.st = 'flee'; a.t = 3; }
       if (a.st === 'flee') {
-        moveEntity(a, a.x - dx / (d || 1) * 5, a.z - dz / (d || 1) * 5, 4.2, dt, 0.4);
+        moveEntity(a, a.x - dx / (d || 1) * 5, a.z - dz / (d || 1) * 5, a.ema ? 6.4 : 4.2, dt, 0.4);
         if (a.t <= 0 && d > 9) { a.st = 'idle'; a.t = 2; }
       } else if (a.st === 'idle') {
         if (a.t <= 0) { var ang = Math.random() * 6.28, rr = 3 + Math.random() * 5; a.tx = a.x + Math.cos(ang) * rr; a.tz = a.z + Math.sin(ang) * rr; a.st = 'walk'; a.t = 6; }
@@ -2017,7 +2024,7 @@
       var an = G.animals[i];
       if (an.dead) {
         an.respawn -= dt;
-        if (an.respawn <= 0) { G.animals[i] = makeAnimal(an.big ? 'tapir' : an.kind); }
+        if (an.respawn <= 0) { G.animals[i] = makeAnimal(an.big ? 'tapir' : (an.ema ? 'ema' : an.kind), an.region); }
       } else { updateAnimal(an, dt); }
     }
 

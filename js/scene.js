@@ -51,7 +51,7 @@
     wood: [[160, 112, 66], [176, 126, 76], [110, 76, 44]], thatch: [[204, 174, 86], [220, 190, 100]], dark: [[50, 34, 20]], belt: [[110, 74, 40]], gold: [[226, 184, 70]],
     stoneFloor: [[150, 148, 144], [170, 168, 160]],
     fire: [[250, 120, 30], [255, 220, 90]], ember: [[60, 44, 36]],
-    cap: [[150, 108, 70]], capHead: [[168, 124, 84]],
+    ema: [[120, 112, 100]], emaLeg: [[170, 150, 120]], cap: [[150, 108, 70]], capHead: [[168, 124, 84]],
     jag: [[216, 168, 68]], jagDark: [[62, 42, 22]], jagHead: [[226, 180, 80]],
     peak: [[100, 112, 132], [235, 240, 248]],
     grass: [[[78, 150, 62]], [[92, 164, 70]], [[64, 134, 56]]],
@@ -402,8 +402,17 @@
     q = P(0, 0.38); R.mesh(M.boxUp, q[0], 0.3, q[1], 0.18, 0.18, 0.2, a.yaw, 0, col, 1);
     q = P(0, -0.34); R.mesh(M.boxUp, q[0], 0.3, q[1], 0.06, 0.06, 0.22, a.yaw, 0, C.dark, 1);
   }
+  function emaDraw(a) {
+    var c = Math.cos(a.yaw), s = Math.sin(a.yaw), sw = Math.sin(a.phase) * 0.8 * a.mv, i, q, sh = a.flash > 0 ? 1.7 : 1, bob = Math.abs(Math.sin(a.phase)) * 0.04 * a.mv;
+    function P(ox, oz) { return [a.x + ox * c + oz * s, a.z - ox * s + oz * c]; }
+    for (i = 0; i < 2; i++) { q = P(i ? 0.1 : -0.1, 0); R.mesh(M.boxHang, q[0], 0.62, q[1], 0.06, 0.62, 0.06, a.yaw, i ? sw : -sw, C.emaLeg, sh); }
+    R.mesh(M.boxUp, a.x, 0.6 + bob, a.z, 0.34, 0.36, 0.62, a.yaw, 0, C.ema, sh);
+    q = P(0, 0.3); R.mesh(M.boxUp, q[0], 0.85 + bob, q[1], 0.09, 0.5, 0.09, a.yaw, 0, C.emaLeg, sh);
+    q = P(0, 0.34); R.mesh(M.boxUp, q[0], 1.34 + bob, q[1], 0.12, 0.1, 0.2, a.yaw, 0, C.ema, sh);
+  }
   function animal(a) {
     if (a.dog) { dogDraw(a); return; }
+    if (a.ema) { emaDraw(a); return; }
     var c = Math.cos(a.yaw), s = Math.sin(a.yaw), sw = Math.sin(a.phase) * 0.7 * a.mv;
     var cap = a.kind === 'capybara', sh = a.flash > 0 ? 1.7 : 1;
     var bob = Math.abs(Math.sin(a.phase)) * 0.03 * a.mv;

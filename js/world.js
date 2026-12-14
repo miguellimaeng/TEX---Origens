@@ -211,6 +211,16 @@
       world.decorGrid.add(world.decor[world.decor.length - 1]);
     }
 
+    /* biomas do anel (v0.27): so troca o TIPO de alguns recursos ja gerados (sem novos sorteios: ids e ordem iguais).
+       Varzea (x > 76): parte das arvores vira palmeira. Cerrado (x < -76): parte das arvores vira arbusto seco. */
+    for (i = 0; i < world.res.length; i++) {
+      var br = world.res[i];
+      if (br.type !== 'tree' || !inRing(br.x, br.z)) { continue; }
+      var bh = T.hash2(Math.floor(br.x), Math.floor(br.z));
+      if (br.x > 76 && bh < 0.55) { br.type = 'palm'; br.yield = 2; br.biome = 'varzea'; }
+      else if (br.x < -76 && bh < 0.55) { br.type = 'bush'; br.yield = 3; br.maxhp = 1; br.hp = 1; br.r = 0.45; br.sc = 0.9 + bh; br.biome = 'cerrado'; }
+    }
+
     /* montanhas distantes (cenario) */
     for (i = 0; i < 34; i++) {
       var side = i % 4, t = (i / 34) * 4 % 1;

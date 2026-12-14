@@ -257,3 +257,11 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - É só **animação** do resultado que o jogo já calculava (`attackState`): a mecânica, o saque e as baixas não mudaram. O número de soldados desenhados é proporcional (até 14 por lado).
 - `tests/battle.js`: 8/8 (cena abre, pausa o jogo, fecha por toque e por Pular, relatório presente). Avaliada por capturas de tela no Chromium de computador.
 - Limites: figuras 2D simples, sem som próprio da batalha, sem escolha de tática; o lado perdedor tende a sumir rápido em batalhas desiguais; toque real e desempenho em celular **não** testados.
+
+## Novidades da 0.27 — Vegetação e fauna dos biomas
+
+- **Várzea** (leste, x > 76): ~55% das árvores viram **palmeiras** (menos madeira, mais aparência de terreno úmido) e passam a viver ali **6 capivaras** e **2 antas**.
+- **Cerrado** (oeste, x < −76): ~55% das árvores viram **arbustos secos** (colhem frutas) e vivem ali **7 emas** (nova caça: 14 de vida, 3 de carne, 20 XP, **fogem mais rápido que a capivara**; modelo próprio de ave de pernas e pescoço longos).
+- A troca de tipo é feita **sem novos sorteios** e só no anel externo: a região original e os ids dos recursos ficam iguais (saves antigos válidos; `tests/world.js` confere). Fauna renasce no mesmo bioma.
+- `tests/fauna.js`: 8/8. Visual avaliado por captura (a ema é pequena e distante na tela; não há tinta nova nas árvores).
+- Limites: animais dos biomas não são salvos (renascem a cada carga, como os demais); sem clima/estações por bioma; balanceamento de carne/XP não validado.

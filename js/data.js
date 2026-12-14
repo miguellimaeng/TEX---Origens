@@ -59,6 +59,7 @@
     loot: { ruin: { shell: [8, 14], stone: [6, 12] }, abcamp: { wood: [8, 14], meat: [2, 4], shell: [4, 8] } },
     names: { ruin: 'Ruína antiga', abcamp: 'Acampamento abandonado' }, xp: { ruin: 70, abcamp: 45 } };
   D.DOG = { strayMin: 34, strayMax: 52, alertRange: 16, fightRange: 9, bite: 5, biteEvery: 1.1, hideRadius: 2.3, hideAggro: 0.4, loseDist: 4 };
+  D.BIOME = { cerrado: { xmin: -128, xmax: -80 }, varzea: { xmin: 80, xmax: 128 }, emas: 7, capsVarzea: 6, tapirsVarzea: 2 };
   D.DEF = { towerRange: 14, towerDmg: 5, towerEvery: 1.4, trapDmg: 34, trapRadius: 1.3 };
   D.GROW_MIN = 720; // minutos de jogo para a mandioca amadurecer (3 min reais)
 

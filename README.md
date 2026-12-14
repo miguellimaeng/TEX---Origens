@@ -3,7 +3,7 @@
 RPG de sobrevivência, construção e estratégia em mundo aberto, ambientado numa história alternativa das Américas
 (foco inicial: Brasil). Desenvolvedora: **TEX Engenharia & Inovação**. Idioma: português do Brasil.
 
-> **Estado:** protótipo jogável v0.26 — campanha de 6 capítulos, mapa do Brasil, exército, economia, dinastia e vitória, tudo em modo single-player. Telegram e multiplayer ainda **não** foram feitos. Veja `docs/PROGRESSO.md`.
+> **Estado:** protótipo jogável v0.27 — campanha de 6 capítulos, mapa do Brasil, exército, economia, dinastia e vitória, tudo em modo single-player. Telegram e multiplayer ainda **não** foram feitos. Veja `docs/PROGRESSO.md`.
 > **Compatibilidade com iPad/iOS 10 NÃO está comprovada** — depende de teste no aparelho real (`docs/COMPATIBILIDADE.md`).
 
 ## Como rodar

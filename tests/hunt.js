@@ -31,7 +31,7 @@ function check(n, ok, extra) { res.push(ok); console.log((ok ? 'PASS' : 'FAIL') 
   check('Sorteio baixo (<8%): Tucunaré dourado (3 peixes + conchas)', rare.fish === 3 && rare.shell >= 2 && rare.shell <= 4, JSON.stringify(rare));
   await G(() => { Math.random = window.__rnd; });
   // anta
-  check('Anta existe no mundo novo (4)', await (async () => { await page.reload(); await page.waitForTimeout(600); await page.click('#m-new'); await page.click('[data-act="slot-new"][data-i="2"]'); await page.click('#create-go'); await page.waitForTimeout(500); return G(() => TEX.Game.animals.filter(a => a.big).length === 4); })());
+  check('Anta existe no mundo novo (4 pelo mundo + 2 na Várzea)', await (async () => { await page.reload(); await page.waitForTimeout(600); await page.click('#m-new'); await page.click('[data-act="slot-new"][data-i="2"]'); await page.click('#create-go'); await page.waitForTimeout(500); return G(() => TEX.Game.animals.filter(a => a.big).length === 6); })());
   const hunt = await G(() => {
     const g = TEX.Game, an = g.animals.filter(a => a.big)[0];
     return { hp: an.hp, drop: an.drop, xp: an.xp, kind: an.kind, hostile: an.hostile };
