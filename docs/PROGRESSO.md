@@ -250,3 +250,10 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - **Biomas visuais**: o chão do anel muda de cor com transição suave: **Cerrado** seco/amarelado a oeste e **Várzea** verde-azulada úmida a leste (só cor do chão; a vegetação e o relevo seguem iguais).
 - Ajuste de teste: `tests/chapter4.js` agora espera 4 povos/16 casas. `tests/biomes.js`: 9/9.
 - Limites: os biomas são só tinta de chão (sem fauna, vegetação ou clima próprios); economia/tributos com 4 povos **não foram reequilibrados**; só Chromium de computador.
+
+## Novidades da 0.26 — Batalhas visuais
+
+- Ao tocar em **Atacar** (aba Exército ou Mapa), abre uma **cena de batalha em tela cheia**: seu exército (cor do seu povo) contra os defensores avançam e lutam rodada a rodada, com barras de vida e soldados que caem conforme o resultado; termina com **VITÓRIA!/DERROTA** e “Toque para continuar”, ou **Pular**. Depois abre o relatório na aba Exército. O jogo fica **pausado** durante a cena.
+- É só **animação** do resultado que o jogo já calculava (`attackState`): a mecânica, o saque e as baixas não mudaram. O número de soldados desenhados é proporcional (até 14 por lado).
+- `tests/battle.js`: 8/8 (cena abre, pausa o jogo, fecha por toque e por Pular, relatório presente). Avaliada por capturas de tela no Chromium de computador.
+- Limites: figuras 2D simples, sem som próprio da batalha, sem escolha de tática; o lado perdedor tende a sumir rápido em batalhas desiguais; toque real e desempenho em celular **não** testados.

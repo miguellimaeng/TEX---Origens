@@ -1526,12 +1526,13 @@
     var st = G.state, why = G.attackWhy(id), def = G.stateDef(id), a = G.armyPower(), e = G.enemyFor(id), i, u, lost = {}, out;
     if (why) { G.ui.toast(why); return null; }
     out = simBattle(a, e);
+    var aCount0 = G.armyCount();
     var frac = 1 - out.aLeft;
     for (i = 0; i < D.UNITS.length; i++) {
       u = D.UNITS[i]; var n = st.army[u.id] || 0, l = Math.min(n, Math.max(0, Math.ceil(n * frac - 0.05)));
       st.army[u.id] = n - l; lost[u.id] = l;
     }
-    var rep = { id: id, name: def.name, win: out.win, rounds: out.rounds, aHP0: a.hp, dHP0: e.hp, atk: Math.round(a.atk), enemyAtk: e.atk, lost: lost, loot: 0 };
+    var rep = { id: id, name: def.name, win: out.win, rounds: out.rounds, aHP0: a.hp, dHP0: e.hp, atk: Math.round(a.atk), enemyAtk: e.atk, lost: lost, loot: 0, aCount: aCount0, eCount: Math.max(3, Math.min(14, Math.round(Math.min(14, aCount0) * e.hp / Math.max(1, a.hp)))) };
     if (out.win) {
       st.map.owned[id] = true; st.stats.conquered++;
       rep.loot = D.ARMY.lootPerVal * def.val; st.inv.shell += rep.loot;

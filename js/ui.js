@@ -12,7 +12,7 @@
 
   var settings = { quality: null, fps: false, fpv: false, sound: true };
   var screenName = 'title';
-  var modalOpen = false, dialogOpen = false, modalTab = 'inv';
+  var modalOpen = false, dialogOpen = false, modalTab = 'inv', battleOpen = false;
   var dialogActions = [];
   var questDlgSeq = 0;
   var hudDirty = true;
@@ -436,6 +436,87 @@
     h += '<div class="note">Baixas: ' + (lost.length ? lost.join(', ') : 'nenhuma') + (b.win ? ' · Saque: +' + b.loot + ' colares' : '') + '</div>';
     return h;
   }
+
+  /* ---------- batalha visual (v0.26): animacao 2D do resultado ja calculado por G.attackState ---------- */
+  function battleScene(b) {
+    var ov = document.createElement('div'), cv = document.createElement('canvas'), skip = document.createElement('button'), ctx, W, H, t0 = null, done = false, raf = 0, ended = false;
+    ov.id = 'battle'; ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:60;background:#17110c;';
+    skip.textContent = 'Pular'; skip.className = 'btn small';
+    skip.style.cssText = 'position:absolute;right:10px;top:10px;z-index:2;';
+    ov.appendChild(cv); ov.appendChild(skip); document.body.appendChild(ov);
+    battleOpen = true;
+    W = cv.width = ov.clientWidth || window.innerWidth; H = cv.height = ov.clientHeight || window.innerHeight;
+    ctx = cv.getContext('2d');
+    var nA = Math.max(1, Math.min(14, b.aCount || 1)), nE = Math.max(3, Math.min(14, b.eCount || 4));
+    var civ = D.CIVS[0], ci;
+    for (ci = 0; ci < D.CIVS.length; ci++) { if (D.CIVS[ci].id === G.state.civ) { civ = D.CIVS[ci]; } }
+    var colA = 'rgb(' + civ.cloth[0] + ',' + civ.cloth[1] + ',' + civ.cloth[2] + ')', colE = '#34344e';
+    var RD = 1.1, total = RD * (b.rounds.length + 1) + 0.8, sparks = [];
+    function frac(list, key, hp0, tt) {            /* fracao de vida interpolada entre rodadas */
+      var k = tt / RD, i = Math.floor(k), f = k - i, n = list.length, p0, p1;
+      if (n === 0) { return 1; }
+      if (i >= n) { return Math.max(0, list[n - 1][key] / hp0); }
+      p0 = i === 0 ? 1 : list[i - 1][key] / hp0; p1 = list[i][key] / hp0;
+      return Math.max(0, p0 + (p1 - p0) * Math.min(1, f * 1.6));
+    }
+    function soldier(x, y, col, dir, alive, ph) {
+      if (!alive) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x - 10, y + 14, 22, 5); return; }
+      var sw = Math.sin(ph) * 3, u = H / 300;
+      ctx.save(); ctx.translate(x, y); ctx.scale(dir * u, u);
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-9, 16, 20, 4);
+      ctx.fillStyle = '#3a2a1c'; ctx.fillRect(-4, 6 + sw * 0.3, 3, 10); ctx.fillRect(1, 6 - sw * 0.3, 3, 10);
+      ctx.fillStyle = col; ctx.fillRect(-6, -8, 12, 15);
+      ctx.fillStyle = '#d2a070'; ctx.beginPath(); ctx.arc(0, -13, 5, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(6, -2 + sw); ctx.lineTo(20, -14 - sw); ctx.stroke();
+      ctx.fillStyle = '#cfd3da'; ctx.beginPath(); ctx.moveTo(20, -14 - sw); ctx.lineTo(25, -18 - sw); ctx.lineTo(22, -11 - sw); ctx.fill();
+      ctx.restore();
+    }
+    function bar(x, y, w, f, col, label) {
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x, y, w, 14); ctx.fillStyle = col; ctx.fillRect(x + 2, y + 2, Math.max(0, (w - 4) * f), 10);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(label, x, y - 4);
+    }
+    function frame(now) {
+      if (ended) { return; }
+      if (t0 === null) { t0 = now; }
+      var tt = Math.min(total, (now - t0) / 1000), fa = frac(b.rounds, 'aHp', b.aHP0, Math.min(tt, RD * b.rounds.length)), fe = frac(b.rounds, 'dHp', b.dHP0, Math.min(tt, RD * b.rounds.length));
+      var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#6e8fb0'); g.addColorStop(0.55, '#c8b890'); g.addColorStop(0.56, '#5a7a3a'); g.addColorStop(1, '#3a5a2a');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      var gy = H * 0.68, clash = Math.min(1, tt / 0.9), mid = W / 2, i, aliveA = Math.ceil(nA * fa - 0.001), aliveE = Math.ceil(nE * fe - 0.001);
+      if (tt < RD * b.rounds.length + 0.2 && tt > 0.9) { if (Math.random() < 0.5) { sparks.push({ x: mid + (Math.random() - 0.5) * 60, y: gy - 20 - Math.random() * 40, l: 0.25 }); } }
+      for (i = 0; i < nA; i++) {
+        var rowA = i % 7, colN = Math.floor(i / 7), x0 = W * 0.08 + colN * 34 * (H / 300) - 20, xx = x0 + (mid - 40 - x0 - colN * 20) * clash * (0.4 + 0.6 * (rowA / 7)) * 0.7;
+        soldier(xx, gy + (rowA - 3) * (H * 0.035), colA, 1, i < aliveA, tt * 8 + i);
+      }
+      for (i = 0; i < nE; i++) {
+        var rowE = i % 7, colM = Math.floor(i / 7), x1 = W * 0.92 - colM * 34 * (H / 300) + 20, xe = x1 - (x1 - (mid + 40) + colM * 20) * clash * (0.4 + 0.6 * (rowE / 7)) * 0.7;
+        soldier(xe, gy + (rowE - 3) * (H * 0.035), colE, -1, i < aliveE, tt * 8 + i * 1.3);
+      }
+      for (i = sparks.length - 1; i >= 0; i--) { var sp = sparks[i]; sp.l -= 0.033; if (sp.l <= 0) { sparks.splice(i, 1); continue; } ctx.fillStyle = 'rgba(255,230,120,' + (sp.l * 4) + ')'; ctx.fillRect(sp.x, sp.y, 4, 4); }
+      bar(W * 0.04, H * 0.2, W * 0.36, fa, '#4a8fd0', 'Seu exército');
+      bar(W * 0.6, H * 0.2, W * 0.36, fe, '#d04a4a', b.name);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(H / 17) + 'px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Batalha por ' + b.name, W / 2, H * 0.11);
+      if (tt >= total) {
+        ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, H * 0.3, W, H * 0.25);
+        ctx.fillStyle = b.win ? '#ffd54a' : '#ff7a6a'; ctx.font = 'bold ' + Math.round(H / 8) + 'px sans-serif'; ctx.fillText(b.win ? 'VITÓRIA!' : 'DERROTA', W / 2, H * 0.44);
+        ctx.fillStyle = '#fff'; ctx.font = Math.round(H / 20) + 'px sans-serif'; ctx.fillText('Toque para continuar', W / 2, H * 0.51);
+        done = true;
+      }
+      raf = window.requestAnimationFrame ? window.requestAnimationFrame(frame) : setTimeout(function () { frame(Date.now()); }, 33);
+    }
+    function finish() {
+      if (ended) { return; } ended = true;
+      if (window.cancelAnimationFrame && raf) { window.cancelAnimationFrame(raf); }
+      if (ov.parentNode) { ov.parentNode.removeChild(ov); }
+      battleOpen = false; G.ui.battleDone = (G.ui.battleDone || 0) + 1;
+      openModal('army');
+    }
+    skip.addEventListener('click', function (e) { e.stopPropagation(); finish(); }, false);
+    ov.addEventListener('click', function () { if (done) { finish(); } }, false);
+    ov.addEventListener('touchend', function (e) { if (done) { e.preventDefault(); finish(); } }, false);
+    G.ui.battleFinish = finish;
+    if (window.requestAnimationFrame) { raf = window.requestAnimationFrame(frame); } else { frame(Date.now()); }
+  }
   function armyHtml() {
     var st = G.state, h = '', i, u, n, p = G.armyPower(), k, any = false;
     h += '<div class="sec">Exército</div><div class="note">Tropas: ' + G.armyCount() + ' / ' + G.armyCap() + ' · Ataque ' + Math.round(p.atk) + ' · Defesa ' + p.def + ' · Vida ' + p.hp + '. O limite cresce com territórios conquistados e campos de treino.' + (G.campCount() ? '' : ' Construa um campo de treino.') + '</div>';
@@ -805,7 +886,7 @@
       case 'heir': G.haveHeir(); renderModal(); break;
       case 'train': G.train(id); renderModal(); break;
       case 'armydismiss': G.dismissUnit(id); renderModal(); break;
-      case 'attack': mapSel = id; G.attackState(id); modalTab = 'army'; renderModal(); break;
+      case 'attack': mapSel = id; var brep = G.attackState(id); modalTab = 'army'; if (brep) { closeModal(); battleScene(brep); } else { renderModal(); } break;
       case 'mapexplore': G.exploreState(id); renderModal(); break;
       case 'maprel': G.relState(id); renderModal(); break;
       case 'wardismiss': G.dismissWarrior(parseInt(id, 10)); renderModal(); break;
@@ -1076,7 +1157,7 @@
       frameCount++;
       fpsAvg += (1 / dt - fpsAvg) * 0.05;
       if (G.state) {
-        var paused = modalOpen || dialogOpen || screenName !== 'play';
+        var paused = modalOpen || dialogOpen || battleOpen || screenName !== 'play';
         if (!paused && G.running) { pollKeys(dt); G.update(Math.min(dt, 0.05)); }
         else if (screenName !== 'play') {
           /* camera de vitrine na tela inicial */
