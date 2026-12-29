@@ -7,7 +7,7 @@ function check(n, ok, extra) { res.push(!!ok); console.log((ok ? 'PASS' : 'FAIL'
   const db = {}, calls = [], errors = []; let down = false, scores = [];
   const BASE = (process.env.BASE || 'http://localhost:8765') + '/index.html';
   async function device(size) {
-    const ctx = await browser.newContext({ viewport: size || { width: 1024, height: 576 } }), page = await ctx.newPage();
+    const ctx = await browser.newContext({ viewport: size || { width: 1024, height: 576 } }), page = await ctx.newPage(); await page.addInitScript(() => { window.TEX_CLOUD_TEST = true; });
     page.on('pageerror', e => errors.push(e.message)); page.dialogs = [];
     page.on('dialog', d => { page.dialogs.push(d.message()); d.accept(); });
     await page.route('**/rest/v1/rpc/**', route => {

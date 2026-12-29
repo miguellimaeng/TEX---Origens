@@ -74,7 +74,9 @@
   var AUTO_KEY = 'texorigins_cloud_auto', EVERY = 120000, checked = {}, busy = false, again = null, fails = 0, nextTry = 0, sent = {};
   C.status = { state: 'idle', at: 0, msg: '', remote: null, slot: 0 };
   C.onchange = function () {};
-  C.isAuto = function () { return T.store.get(AUTO_KEY) !== '0'; };
+  /* em desenvolvimento (localhost) nao envia sozinho, para nao encher a nuvem real com jogos de teste */
+  var LOCAL = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname) && !window.TEX_CLOUD_TEST;
+  C.isAuto = function () { return !LOCAL && T.store.get(AUTO_KEY) !== '0'; };
   C.setAuto = function (on) { T.store.set(AUTO_KEY, on ? '1' : '0'); if (on) { nextTry = 0; } C.onchange(); };
   function setStatus(state, msg, remote, slot) {
     C.status.state = state; C.status.msg = msg || ''; C.status.remote = remote || null; C.status.slot = slot || 0;

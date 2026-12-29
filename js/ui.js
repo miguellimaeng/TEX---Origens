@@ -978,7 +978,7 @@
   }
   function useCode(text) {
     if (!T.Cloud.setCode(text)) { toast('Código inválido.'); return false; }
-    toast('Aparelho ligado à sua nuvem. Toque em Continuar no menu.'); return true;
+    toast('Aparelho ligado à sua nuvem.'); return true;
   }
   function copyText(text, okMsg) {
     var el = document.createElement('textarea'), ok = false;
