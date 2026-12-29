@@ -276,3 +276,14 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - **Ao fechar**, o último trecho vai por `fetch` com `keepalive` (`C.leave`), porque o navegador cancela o XMLHttpRequest quando a página fecha (achado no teste com a nuvem real). Em navegador antigo, sem `keepalive`, vale a cópia de no máximo 2 minutos antes.
 - **Ao voltar do segundo plano** (`C.recheck`) compara de novo com a nuvem antes de enviar.
 - `tests/cloud.js`: 28/28, com rede simulada e dois aparelhos.
+
+## Novidades da 0.29 — Capítulos VII a X e finais
+
+- **VII Além do rio**: 4 expedições, 3 territórios (aliados ou conquistados) e a notícia de Kauã.
+- **VIII O que fica depois de nós**: casamento, herdeiro, 2 locais vasculhados e o ensinamento do herdeiro (`flags.teach`: lanca +3 dano dos guerreiros; palavra +10 prestígio e +5 reputação; troca +2 colares por dia).
+- **IX O grande cerco**: 2 torres, 5 guerreiros, sinal, 3 investidas (`D.SIEGE`, `st.siege`), Comandante Falcão na última e destino dele (`flags.fate`). Ajudam 3 marujos de Duarte (paz) ou 3 guerreiros aliados (guerra). Sobrevive a salvar/carregar.
+- **X O nome que fica**: os 4 objetivos da Ascensão, grande conselho e 3 finais (`D.ENDINGS`), com epílogo montado pelas escolhas (`D.epilogue`). O jogo continua depois; dá para rever pelo Diário.
+- Saves antigos: quem terminou o VI recebe o VII com Yara. Sem mudança de formato.
+- **Correção antiga**: inimigos e guerreiros paravam para sempre ao esbarrar de frente num obstáculo (podia travar os Capítulos III e VI). Agora contornam (`walkTo`).
+- Dificuldade do cerco medida por simulação em 6 mundos, não com jogadores. Povos, nomes e falas seguem provisórios (ver `CULTURA.md`).
+- `tests/finais.js`: 35/35.

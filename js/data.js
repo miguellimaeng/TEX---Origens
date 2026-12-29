@@ -93,7 +93,11 @@
     { n: 'III', name: 'O líder de guerreiros', ready: true },
     { n: 'IV', name: 'A formação de uma nação', ready: true },
     { n: 'V', name: 'A ascensão das civilizações', ready: true },
-    { n: 'VI', name: 'A chegada dos estrangeiros', ready: true }
+    { n: 'VI', name: 'A chegada dos estrangeiros', ready: true },
+    { n: 'VII', name: 'Os caminhos do Brasil', ready: true },
+    { n: 'VIII', name: 'A casa dos herdeiros', ready: true },
+    { n: 'IX', name: 'O retorno das velas', ready: true },
+    { n: 'X', name: 'A Ascensão', ready: true }
   ];
 
   D.QUESTS = [
@@ -128,7 +132,7 @@
         { t: 'Construir um depósito', key: 'storage', target: 1 },
         { t: 'Guardar recursos no depósito', key: 'stored', target: 1 }
       ],
-      reward: { xp: 220, items: { berry: 5, seed: 3, wood: 10 }, text: 'A aldeia agora tem comida e estoque. Os próximos capítulos chegarão nas próximas versões.' }
+      reward: { xp: 220, items: { berry: 5, seed: 3, wood: 10 }, text: 'A aldeia agora tem comida e estoque. Fale com a Anciã Yara para o Capítulo III.' }
     },
     {
       id: 'q_guerreiros', chapter: 'Capítulo III — O líder de guerreiros', title: 'A defesa da aldeia', cat: 'Principal',
@@ -139,7 +143,7 @@
         { t: 'Recrutar 3 guerreiros', key: 'warriors', target: 3 },
         { t: 'Rechaçar os invasores', key: 'raid', target: 1 }
       ],
-      reward: { xp: 320, items: { wood: 12, stone: 8, meat: 4 }, text: 'Seus guerreiros agora seguem você e defendem a aldeia. Os próximos capítulos (nação, estratégia e mapa) chegarão nas próximas versões.' }
+      reward: { xp: 320, items: { wood: 12, stone: 8, meat: 4 }, text: 'Seus guerreiros agora seguem você e defendem a aldeia. Fale com a Anciã Yara para o Capítulo IV.' }
     },
     {
       id: 'q_nacao', chapter: 'Capítulo IV — A formação de uma nação', title: 'Povos do rio', cat: 'Principal',
@@ -152,7 +156,7 @@
         { t: 'Ter 3 moradias prontas', key: 'houses', target: 3 },
         { t: 'Selar uma aliança', key: 'alliance', target: 1 }
       ],
-      reward: { xp: 400, items: { shell: 10, seed: 4, wood: 15 }, text: 'Seus aliados enviam tributo todo dia (colares de conchas). Os próximos capítulos (a ascensão das civilizações e os estrangeiros) chegarão nas próximas versões.' }
+      reward: { xp: 400, items: { shell: 10, seed: 4, wood: 15 }, text: 'Seus aliados enviam tributo todo dia (colares de conchas) e o Mapa do Brasil foi liberado na Mochila. Fale com a Anciã Yara para o Capítulo V.' }
     },
     {
       id: 'q_ascensao', chapter: 'Capítulo V — A ascensão das civilizações', title: 'A era do conhecimento', cat: 'Principal',
@@ -164,7 +168,7 @@
         { t: 'Reunir 8 habitantes (trabalhadores e guerreiros)', key: 'pop', target: 8 },
         { t: 'Erguer o Monumento da aldeia', key: 'monument', target: 1 }
       ],
-      reward: { xp: 520, items: { shell: 12, wood: 20, stone: 20 }, text: 'Seu povo entra na Era das Civilizações. A chegada dos estrangeiros e o grande mapa virão nas próximas versões.' }
+      reward: { xp: 520, items: { shell: 12, wood: 20, stone: 20 }, text: 'Seu povo entra na Era das Civilizações. Fale com a Anciã Yara para o Capítulo VI.' }
     },
     {
       id: 'q_estrangeiros', chapter: 'Capítulo VI — A chegada dos estrangeiros', title: 'Velas no horizonte', cat: 'Principal',
@@ -175,9 +179,100 @@
         { t: 'Escolher entre a paz e a guerra', key: 'choice', target: 1 },
         { t: 'Cumprir o caminho escolhido (presentes ou vitória)', key: 'resolved', target: 1 }
       ],
-      reward: { xp: 650, items: { shell: 15, wood: 20, stone: 20 }, text: 'A história do seu povo mudou para sempre. O grande mapa do Brasil, os exércitos e a guerra estratégica virão nas próximas versões.' }
+      reward: { xp: 650, items: { shell: 15, wood: 20, stone: 20 }, text: 'A história do seu povo mudou para sempre. Fale com a Anciã Yara para o Capítulo VII.' }
+    },
+    /* ---- capitulos finais (v0.29): 'intro' e a fala de Yara que abre o capitulo ---- */
+    {
+      id: 'q_caminhos', chapter: 'Capítulo VII — Os caminhos do Brasil', title: 'Além do rio', cat: 'Principal',
+      giver: 'Anciã Yara', place: 'Mapa do Brasil',
+      intro: 'O navio dos estrangeiros nos mostrou uma coisa, {nome}: o mundo é maior que o nosso rio. Há povos inteiros que nunca ouviram falar de nós. Abra o mapa, mande expedições e faça desses caminhos uma rede. Quem conhece os caminhos não é pego de surpresa.',
+      start: 'Missão iniciada: Além do rio. Abra Mochila → Mapa.',
+      desc: 'O mundo é maior que o rio. Mande expedições pelo mapa, junte territórios ao seu, por amizade ou por conquista, e ouça o que Kauã descobriu nas trilhas.',
+      objectives: [
+        { t: 'Explorar territórios no mapa', key: 'expl', target: 4 },
+        { t: 'Reunir territórios (aliados ou conquistados)', key: 'lands', target: 3 },
+        { t: 'Ouvir as notícias de Kauã', key: 'rumor', target: 1 }
+      ],
+      reward: { xp: 700, items: { shell: 20, manioc: 10 }, text: 'Os caminhos estão abertos, e por eles chega uma notícia: há mais velas no mar. Fale com a Anciã Yara para o Capítulo VIII.' }
+    },
+    {
+      id: 'q_herdeiros', chapter: 'Capítulo VIII — A casa dos herdeiros', title: 'O que fica depois de nós', cat: 'Principal',
+      giver: 'Anciã Yara', place: 'Clareira do Rio e terras distantes',
+      intro: 'Mais velas no mar... Elas ainda demoram luas para chegar, {nome}, e nós não duramos para sempre. Um povo só atravessa a tempestade se alguém souber continuar o caminho. Una a sua casa à de um povo amigo, prepare quem virá depois e procure nas ruínas o que os antigos deixaram.',
+      start: 'Missão iniciada: O que fica depois de nós. Case com o líder de um povo aliado.',
+      desc: 'Antes que as velas voltem, garanta o futuro: una sua casa à de um povo aliado, tenha um herdeiro, busque a memória dos antigos nas ruínas e decida o que ensinar a quem virá.',
+      objectives: [
+        { t: 'Casar com alguém de um povo aliado', key: 'wed', target: 1 },
+        { t: 'Ter um herdeiro', key: 'heir1', target: 1 },
+        { t: 'Vasculhar ruínas ou acampamentos antigos', key: 'pois', target: 2 },
+        { t: 'Escolher o que ensinar ao herdeiro', key: 'teach', target: 1 }
+      ],
+      reward: { xp: 800, items: { shell: 20, wood: 30, stone: 30 }, text: 'Sua casa tem futuro. Agora é preciso que a aldeia também tenha. Fale com a Anciã Yara para o Capítulo IX.' }
+    },
+    {
+      id: 'q_retorno', chapter: 'Capítulo IX — O retorno das velas', title: 'O grande cerco', cat: 'Principal',
+      giver: 'Anciã Yara', place: 'Clareira do Rio',
+      intro: '{velas} Eles vêm pela aldeia, {nome}. Erga torres, reúna guerreiros e, quando tudo estiver pronto, volte aqui. Eu acendo o sinal, e não haverá como apagá-lo.',
+      start: 'Missão iniciada: O grande cerco. Erga 2 torres de vigia e reúna 5 guerreiros.',
+      desc: 'Uma frota fundeou na costa. O Comandante Falcão quer a terra, não o comércio. Prepare a aldeia, acenda o sinal e resista a três investidas.',
+      objectives: [
+        { t: 'Erguer torres de vigia', key: 'towers', target: 2 },
+        { t: 'Reunir guerreiros', key: 'warriors', target: 5 },
+        { t: 'Acender o sinal com a Anciã Yara', key: 'beacon', target: 1 },
+        { t: 'Resistir às investidas', key: 'siege', target: 3 },
+        { t: 'Decidir o destino do Comandante Falcão', key: 'fate', target: 1 }
+      ],
+      reward: { xp: 1000, items: { shell: 30, wood: 30, stone: 30 }, text: 'A aldeia resistiu, e a notícia corre por todos os caminhos. Fale com a Anciã Yara para o último capítulo.' }
+    },
+    {
+      id: 'q_legado', chapter: 'Capítulo X — A Ascensão', title: 'O nome que fica', cat: 'Principal',
+      giver: 'Anciã Yara', place: 'Todo o território',
+      intro: 'Vencemos, {nome}. Mas vencer um dia não é o mesmo que durar. Povos de todos os cantos querem saber o que seremos agora. Complete a obra: terras, saber, herdeiros e respeito. Depois, chame o grande conselho. A última palavra será sua.',
+      start: 'Missão iniciada: O nome que fica. Complete os objetivos da Ascensão.',
+      desc: 'Falta pouco. Complete os quatro objetivos da Ascensão e convoque o grande conselho com a Anciã Yara para decidir o que o seu povo será.',
+      objectives: [
+        { t: 'Territórios (conquistados + aliados)', key: 'gland', target: 8 },
+        { t: 'Prestígio', key: 'gprest', target: 120 },
+        { t: 'Herdeiros', key: 'gheirs', target: 2 },
+        { t: 'Tecnologias dominadas', key: 'techs', target: 5 },
+        { t: 'Convocar o grande conselho', key: 'council', target: 1 }
+      ],
+      reward: { xp: 1500, items: { shell: 50 }, text: 'A campanha chegou ao fim. O mundo continua aberto para você.' }
     }
   ];
+
+  /* ---------- capitulos finais ---------- */
+  D.VELAS = {
+    paz: 'O Capitão Duarte veio correndo, de noite, para nos avisar: a frota que chegou não é dele. O homem que a comanda, um tal Falcão, rasgou o acordo de paz. Duarte e seus marujos lutarão ao nosso lado.',
+    guerra: 'Os soldados que você expulsou não esqueceram o caminho. Voltaram com uma frota inteira e um comandante, um tal Falcão, que jurou vingança. Mas não estamos sós: os povos amigos mandaram seus melhores guerreiros.'
+  };
+  D.TEACH = [
+    { id: 'lanca', t: 'A defesa: proteger os seus', d: 'guerreiros causam +3 de dano', ep: 'aprendeu a proteger os seus, e nunca levantou a lança sem necessidade' },
+    { id: 'palavra', t: 'A palavra: ouvir e unir', d: '+10 de prestígio e +5 de reputação', ep: 'aprendeu a ouvir antes de falar, e nenhum povo vizinho lhe negou uma conversa' },
+    { id: 'troca', t: 'As trocas: repartir com justiça', d: '+2 colares por dia', ep: 'aprendeu a trocar com justiça, e nunca faltou comida nas malocas' }
+  ];
+  /* cerco: 3 investidas; a ultima traz o comandante */
+  D.SIEGE = { waves: [7, 10, 8], pause: 14, hp: 82, dmg: 9, speed: 2.7, boss: { name: 'Comandante Falcão', hp: 500, dmg: 16, speed: 2.4 }, guests: 3, loot: 25 };
+  D.ENDINGS = [
+    { id: 'uniao', t: 'Uma grande união: cada povo livre, todos juntos', name: 'A Grande União', title: 'Voz da União',
+      p: 'Você devolveu a cada povo a palavra sobre a sua própria terra, e pediu só uma coisa em troca: que, no perigo, todos viessem. E todos vieram, sempre. Nenhuma frota encontrou de novo uma aldeia sozinha.' },
+    { id: 'guia', t: 'Um só povo, guiado pela sua casa', name: 'A Casa do Rio', title: 'Guia dos Povos',
+      p: 'Os povos do rio, da serra, do cerrado e da várzea passaram a responder a um só conselho, e o conselho à sua casa. Foi um tempo de roças largas e caminhos seguros. E de uma pergunta que cada herdeiro teve de responder de novo: guiar é mandar, ou é servir?' },
+    { id: 'memoria', t: 'Guardiões da memória: ensinar tudo o que sabemos', name: 'Os Guardiões da Memória', title: 'Guarda da Memória',
+      p: 'Você abriu as portas da Casa do Conselho. Vieram aprendizes de muito longe, e cada um voltou para casa levando uma semente, uma técnica e uma história. As aldeias mudaram de lugar, os nomes mudaram, mas o saber não se perdeu.' }
+  ];
+  D.endingDef = function (id) { for (var i = 0; i < D.ENDINGS.length; i++) { if (D.ENDINGS[i].id === id) { return D.ENDINGS[i]; } } return D.ENDINGS[0]; };
+  /* epilogo montado com as escolhas do jogador: lista de paginas { t, p } */
+  D.epilogue = function (st, info) {
+    var e = D.endingDef(st.flags.ending), pg = [], tch = null, i, paz = st.flags.path !== 'guerra';
+    for (i = 0; i < D.TEACH.length; i++) { if (D.TEACH[i].id === st.flags.teach) { tch = D.TEACH[i]; } }
+    pg.push({ t: 'O começo', p: st.name + ' chegou à Clareira do Rio com quase nada. Naquela primeira noite houve um abrigo, uma fogueira e pouca comida. Quem estava lá contava isso aos netos, e os netos achavam que era exagero.' });
+    pg.push({ t: 'Os homens do mar', p: (paz ? 'Quando o primeiro navio encalhou, você estendeu a mão. Duarte nunca esqueceu. Na noite do cerco, foi ele quem veio avisar.' : 'Quando o primeiro navio encalhou, você escolheu a luta, e o mar cobrou de volta. Mas, na noite do cerco, os povos amigos já estavam ao seu lado.') +
+      (st.flags.fate === 'poupar' ? ' O Comandante Falcão foi embora vivo, com um recado. Dizem que ele o repetiu até o fim da vida, palavra por palavra.' : ' O Comandante Falcão foi posto num bote, sem armas e sem bandeira. Nunca mais se ouviu falar dele.') });
+    pg.push({ t: 'A casa', p: (info.spouse ? info.spouse + ', do ' + info.tribe + ', dividiu com você a palavra e o trabalho por toda a vida. ' : '') + (tch ? 'Quem veio depois ' + tch.ep + '.' : 'Quem veio depois seguiu o caminho aberto por você.') });
+    pg.push({ t: e.name, p: e.p });
+    return pg;
+  };
 
   /* ---------- estrangeiros ---------- */
   D.STRANGERS = { x: 6, z: -58, name: 'Capitão Duarte', tribe: 'Estrangeiros do mar' };
@@ -259,7 +354,7 @@
     { id: 'comercio', name: 'Rotas de troca', cost: { shell: 6, manioc: 5 }, desc: '+20% nas vendas e +1 colar de tributo por aliado por dia.' },
     { id: 'lideranca', name: 'Conselho de anciãos', cost: { shell: 8, wood: 20 }, desc: '+2 vagas de trabalhadores e +2 de guerreiros.' }
   ];
-  D.ERAS = ['Era da Sobrevivência', 'Era da Comunidade', 'Era dos Guerreiros', 'Era das Alianças', 'Era do Conhecimento', 'Era das Civilizações'];
+  D.ERAS = ['Era da Sobrevivência', 'Era da Comunidade', 'Era dos Guerreiros', 'Era das Alianças', 'Era do Conhecimento', 'Era das Civilizações', 'Era dos Caminhos', 'Era das Linhagens', 'Era da Resistência', 'Era da União', 'Era da Ascensão'];
 
   /* ---------- povos vizinhos, presentes e comercio ---------- */
   D.TRIBES = [

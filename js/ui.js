@@ -12,7 +12,7 @@
 
   var settings = { quality: null, fps: false, fpv: false, sound: true };
   var screenName = 'title';
-  var modalOpen = false, dialogOpen = false, modalTab = 'inv', battleOpen = false;
+  var modalOpen = false, dialogOpen = false, modalTab = 'inv', battleOpen = false, epiOpen = false, epiPages = [], epiAt = 0;
   var dialogActions = [];
   var questDlgSeq = 0;
   var hudDirty = true;
@@ -82,6 +82,7 @@
   /* ---------- toast ---------- */
   var toastT = 0;
   function toast(msg) {
+    if (epiOpen) { return; }
     var el = $('toast');
     el.textContent = msg; el.classList.remove('hidden');
     clearTimeout(toastT);
@@ -201,7 +202,7 @@
 
   function backToTitle() {
     if (G.running) { G.save(false); if (T.Cloud) { T.Cloud.auto(true); } }
-    G.running = false; closeModal(); closeDialog();
+    G.running = false; closeModal(); closeDialog(); closeEpilogue();
     G.startDemo();
     showScreen('title');
   }
@@ -234,7 +235,7 @@
     } else {
       var qi = questIndex(), nx = D.CHAPTERS[qi + 1];
       $('q-title').textContent = 'Capítulo ' + D.CHAPTERS[qi].n + ' concluído';
-      qh = '<li class="done">' + esc(qp.quest ? qp.quest.title : '') + '</li><li>' + (nx && nx.ready ? 'Fale com a Anciã Yara para iniciar o Capítulo ' + nx.n + '.' : 'Os próximos capítulos chegarão nas próximas versões.') + '</li>';
+      qh = '<li class="done">' + esc(qp.quest ? qp.quest.title : '') + '</li><li>' + (nx && nx.ready ? 'Fale com a Anciã Yara para iniciar o Capítulo ' + nx.n + '.' : (st.flags.ending ? 'Campanha concluída: ' + D.endingDef(st.flags.ending).name + '. O mundo continua aberto.' : '')) + '</li>';
     }
     if (qh !== lastQuestHtml) { $('q-list').innerHTML = qh; lastQuestHtml = qh; }
 
@@ -345,14 +346,77 @@
     camp: 'Em "Construir", escolha o Campo de treino (16 madeira, 10 pedra).',
     warriors: 'Mochila → Aldeia → Recrutar guerreiro (6 madeira e 4 pedra cada). Cada campo abriga 3.',
     raid: 'Fique perto dos guerreiros e ataque os invasores. Eles seguem você e lutam ao seu lado.',
-    stored: 'Aproxime-se do depósito e use "Guardar tudo".'
+    stored: 'Aproxime-se do depósito e use "Guardar tudo".',
+    expl: 'Mochila → Mapa: toque num território com "?" e mande uma expedição (2 colares cada).',
+    lands: 'Mochila → Mapa: escolha um território explorado e estabeleça relações (colares) ou ataque com o seu exército.',
+    rumor: 'Kauã voltou das trilhas com cara de preocupado. Fale com ele, a oeste da clareira.',
+    wed: 'Visite o líder de um povo aliado e proponha casamento (12 colares e 8 mandioca).',
+    heir1: 'Mochila → Dinastia → Cerimônia de herdeiro (20 colares e 10 mandioca).',
+    pois: 'As ruínas ficam longe, nas bordas do mundo, e há onças por perto. Leve guerreiros e a lança.',
+    towers: 'Em "Construir", escolha a Torre de vigia (18 madeira e 8 pedra cada). Deixe-as perto da clareira.',
+    warriors5: 'Mochila → Aldeia → Recrutar guerreiro. Cada campo de treino abriga 3: construa outro campo para ter mais. Se quiser, espalhe armadilhas.',
+    siege: 'Os soldados estão chegando! Fique perto dos guerreiros e das torres.',
+    gland: 'Mochila → Mapa: junte territórios por amizade ou por conquista.',
+    gprest: 'Prestígio cresce a cada dia com herdeiros e casamento, e também com alianças, conquistas e tecnologias.',
+    gheirs: 'Mochila → Dinastia → Cerimônia de herdeiro.'
   };
+  /* ---------- capitulos finais ---------- */
+  function fillText(t) { return t.replace('{velas}', D.VELAS[G.state.flags.path === 'guerra' ? 'guerra' : 'paz']).replace('{nome}', G.state.name); }
+  function teachDialog(n) {
+    var btns = [], i;
+    for (i = 0; i < D.TEACH.length; i++) { (function (o) { btns.push({ t: o.t + ' (' + o.d + ')', fn: function () { G.teachHeir(o.id); } }); })(D.TEACH[i]); }
+    btns.push({ t: 'Pensar melhor', fn: function () {} });
+    openDialog(n.name, 'Seu herdeiro já faz perguntas, ' + G.state.name + '. Não dá para ensinar tudo de uma vez. O que ele deve aprender primeiro com você? (Esta escolha não volta atrás.)', btns);
+  }
+  function councilDialog(n) {
+    var btns = [], i;
+    for (i = 0; i < D.ENDINGS.length; i++) { (function (o) { btns.push({ t: o.t, fn: function () { G.chooseEnding(o.id); } }); })(D.ENDINGS[i]); }
+    btns.push({ t: 'Ainda não', fn: function () {} });
+    openDialog('O grande conselho', 'Os líderes de todos os povos estão sentados em volta do fogo. Ninguém fala. Yara olha para você: "O que nós seremos agora, ' + G.state.name + '?" (Esta é a última escolha da campanha.)', btns);
+  }
+  G.ui.siegeWon = function () {
+    openDialog('Comandante Falcão', 'O comandante cai de joelhos e larga a espada. Os soldados que restam baixam as armas. A clareira inteira fica em silêncio, esperando a sua palavra.', [
+      { t: 'Deixá-lo partir com um recado: esta terra tem dono', fn: function () { G.chooseFate('poupar'); } },
+      { t: 'Mandá-lo ao mar num bote, sem armas nem bandeira', fn: function () { G.chooseFate('expulsar'); } }
+    ]);
+  };
+  function openEpilogue() {
+    var st = G.state, sp = st.dynasty.spouse, e = D.endingDef(st.flags.ending), rows, i, h = '';
+    epiPages = D.epilogue(st, { spouse: sp ? D.MARRY.names[sp] : '', tribe: sp ? G.tribeDef(sp).tribe : '' });
+    for (i = 0; i < epiPages.length; i++) { epiPages[i].h = esc(epiPages[i].p); }
+    rows = [['Dias vividos', st.flags.endDay || st.day], ['Territórios', G.goalValue('land')], ['Prestígio', Math.floor(st.player.prestige)], ['Herdeiros', st.dynasty.heirs], ['Moradias', st.stats.houses], ['Nível', st.player.level], ['Tempo de jogo', Math.round(st.playtime / 60) + ' min']];
+    for (i = 0; i < rows.length; i++) { h += '<tr><td>' + rows[i][0] + '</td><td>' + rows[i][1] + '</td></tr>'; }
+    epiPages.push({ t: st.name + ', ' + e.title, h: '<table>' + h + '</table>' });
+    epiPages.push({ t: 'Fim', h: 'Obrigado por jogar TEX Origins.<br>A campanha terminou, mas a sua aldeia continua: explore, construa e conquiste à vontade.' });
+    epiOpen = true; epiAt = 0; G.input.ix = 0; G.input.iy = 0; G.input.interact = false; G.input.attack = false;
+    G.cam.dist = 15; G.cam.pitch = 0.45;
+    $('toast').classList.add('hidden'); $('hud').style.visibility = 'hidden'; $('epilogue').classList.remove('hidden');
+    epilogueStep();
+  }
+  function epilogueStep() {
+    var p = epiPages[epiAt];
+    $('ep-step').textContent = (epiAt + 1) + ' de ' + epiPages.length;
+    $('ep-title').textContent = p.t; $('ep-text').innerHTML = p.h; $('epilogue').scrollTop = 0;
+    $('ep-next').textContent = epiAt === epiPages.length - 1 ? 'Voltar à aldeia' : 'Continuar';
+  }
+  function closeEpilogue() {
+    if (!epiOpen) { return; }
+    epiOpen = false; $('epilogue').classList.add('hidden'); $('hud').style.visibility = ''; G.cam.dist = 9.5; hudDirty = true;
+  }
+  function epilogueNext() { if (!epiOpen) { return; } if (epiAt >= epiPages.length - 1) { closeEpilogue(); } else { epiAt++; epilogueStep(); } }
   function npcDialog(n) {
+    if (n.guest) { openDialog(n.name, 'Estamos com você. Mostre onde quer que a gente fique, e ninguém passa.', [{ t: 'Obrigado por vir', fn: function () {} }]); return; }
     if (n.worker || n.warrior) { openModal('village'); return; }
     if (n.chief) { chiefDialog(n); return; }
     if (n.spouse) { openDialog(n.name, 'Estou orgulhoso(a) da nossa casa, ' + G.state.name + '. Descanse; cuido de você.', [{ t: 'Receber cuidados (1x ao dia)', fn: function () { G.spouseCare(); } }, { t: 'Voltar', fn: function () {} }]); return; }
     if (n.stranger) { strangerDialog(n); return; }
     var st = G.state, qp = G.questProgress(), text = '', btns = [], i;
+    function chapterOffer() {
+      var nx = G.nextChapter(), k;
+      for (k = 0; k < D.QUESTS.length; k++) { if (D.QUESTS[k] === nx) { break; } }
+      text = fillText(nx.intro);
+      btns.push({ t: 'Iniciar Capítulo ' + D.CHAPTERS[k].n, fn: function () { G.startChapter(nx.id); } });
+    }
     if (n.id === 'yara') {
       if (!st.flags.metYara) {
         text = 'Bem-vindo(a), ' + st.name + '. A floresta dá tudo a quem sabe pedir com respeito e trabalhar com as mãos. Antes que a noite caia, você precisa de um abrigo, de fogo e de alimento. Reúna madeira e pedra, fabrique ferramentas e erga sua moradia. Estarei por aqui se precisar de conselho.';
@@ -373,15 +437,35 @@
         text = 'Nosso povo agora é uma civilização, ' + st.name + '. Mas os vigias trazem notícias estranhas: um navio gigantesco encalhou na costa, ao norte, e homens de ferro montaram acampamento. Precisamos de alguém que decida o nosso destino.';
         btns.push({ t: 'Iniciar Capítulo VI', fn: function () { G.startQuest6(); } });
       } else if (st.quest.id === 'q_estrangeiros' && st.quest.done) {
-        text = 'Você enfrentou o desconhecido, ' + st.name + ', e a nossa história nunca mais será a mesma. O que vem depois será contado em outras terras: o grande mapa, os exércitos e as nações.';
+        chapterOffer();
+      } else if (st.quest.done && G.nextChapter() && G.nextChapter().intro) {
+        chapterOffer();
+      } else if (st.flags.ending) {
+        text = 'Descanse um pouco, ' + st.name + '. O que você fez já tem quem conte. E o mundo continua aí, para quando quiser andar por ele.';
+        btns.push({ t: 'Rever o epílogo', fn: function () { openEpilogue(); } });
+      } else if (st.quest.id === 'q_herdeiros' && st.dynasty.heirs > 0 && !st.flags.teach) {
+        teachDialog(n); return;
+      } else if (st.quest.id === 'q_retorno' && !G.beaconWhy()) {
+        text = 'As torres estão de pé e os guerreiros esperam. Depois que o sinal for aceso, serão três investidas, uma atrás da outra. Coma, beba e guarde o que tiver de guardar. Está na hora, ' + st.name + '?';
+        btns.push({ t: 'Acender o sinal', fn: function () { G.lightBeacon(); } });
+        btns.push({ t: 'Ainda não', fn: function () {} });
+        openDialog(n.name, text, btns); return;
+      } else if (st.quest.id === 'q_retorno' && st.siege && st.siege.state === 'done' && !st.flags.fate) {
+        G.ui.siegeWon(); return;
+      } else if (st.quest.id === 'q_legado' && !G.councilWhy()) {
+        councilDialog(n); return;
       } else if (st.quest.done) {
         text = 'Você uniu povos do rio em torno da nossa aldeia, ' + st.name + '. Isso é o começo de uma nação. Os tempos ainda trarão grandes mudanças.';
       } else {
-        for (i = 0; i < qp.objs.length; i++) { if (!qp.objs[i].done) { text = HINTS[qp.quest.objectives[i].key]; break; } }
+        for (i = 0; i < qp.objs.length; i++) { if (!qp.objs[i].done) { text = HINTS[qp.quest.id === 'q_retorno' && qp.quest.objectives[i].key === 'warriors' ? 'warriors5' : qp.quest.objectives[i].key]; break; } }
         text = 'Ainda falta algo, ' + st.name + '. ' + text;
       }
     } else if (n.id === 'jaci') {
       text = 'O rio traz água limpa: beba sempre que passar por ele. As capivaras vivem nas margens, mas fogem de quem se aproxima de repente.';
+    } else if (n.id === 'kaua' && st.quest.id === 'q_caminhos' && !st.stats.rumor && (st.stats.expl || 0) >= 4) {
+      text = 'Andei com as expedições até onde a terra acaba, ' + st.name + '. No litoral, um velho pescador me mostrou uma coisa: tábuas novas na areia, de navio grande. Ele contou três velas passando ao longe, e nenhuma era a que encalhou aqui. Estão procurando alguma coisa. Ou alguém.';
+      btns.push({ t: 'Isso precisa chegar a Yara', fn: function () { G.hearRumor(); } });
+      openDialog(n.name, text, btns); return;
     } else {
       text = 'Cuidado com as onças, principalmente ao anoitecer. Uma lança ajuda, e carne assada na fogueira dá muito mais força que carne crua.';
     }
@@ -593,7 +677,7 @@
     openDialog(ev.name, ev.text, btns);
   };
   G.ui.victory = function () {
-    openDialog('Ascensão!', 'Seu povo, ' + G.state.name + ', domina terras, tecnologias e uma dinastia forte. A civilização ascendeu! Você pode continuar jogando e expandindo o território.', [{ t: 'Continuar', fn: function () {} }]);
+    openDialog('Ascensão!', 'Seu povo, ' + G.state.name + ', domina terras, tecnologias e uma dinastia forte. ' + (G.state.stats.council ? 'Você pode continuar jogando e expandindo o território.' : 'Os objetivos da Ascensão estão cumpridos. A história continua com a Anciã Yara, até o grande conselho.'), [{ t: 'Continuar', fn: function () {} }]);
   };
   function strangerDialog(n) {
     var st = G.state, text, btns = [];
@@ -753,7 +837,7 @@
       for (i = 0; i < D.CIVS.length; i++) { if (D.CIVS[i].id === st.civ) { civ = D.CIVS[i]; } }
       for (i = 0; i < D.CLASSES.length; i++) { if (D.CLASSES[i].id === st.cls) { cls = D.CLASSES[i]; } }
       var p = st.player;
-      body = '<div class="sec">' + esc(st.name) + '</div><div>' + civ.name + ' · ' + cls.name + ' · Nível ' + p.level + '</div>' +
+      body = '<div class="sec">' + esc(st.name) + (st.flags.ending ? ', ' + D.endingDef(st.flags.ending).title : '') + '</div><div>' + civ.name + ' · ' + cls.name + ' · Nível ' + p.level + '</div>' +
         '<div class="note">Experiência: ' + p.xp + ' / ' + D.xpNeeded(p.level) + ' · Vida máxima: ' + p.maxhp + ' · Reputação: ' + p.rep + ' · Prestígio: ' + p.prestige + '</div><div class="sec">Atributos</div>';
       for (var a in D.ATTR_NAMES) { if (D.ATTR_NAMES.hasOwnProperty(a)) { body += '<div class="attr">' + D.ATTR_NAMES[a] + '<span class="v">' + st.attrs[a] + '</span></div>'; } }
       body += '<div class="sec">Estatísticas</div><div class="note">Passos: ' + Math.round(st.stats.steps) + ' · Animais abatidos: ' + st.stats.kills + ' · Tempo de jogo: ' + Math.round(st.playtime / 60) + ' min</div>';
@@ -823,6 +907,7 @@
         body += '<li style="margin:.25rem 0;' + (o.done ? 'color:#8fbf7f' : '') + '">' + (o.done ? '✓ ' : '○ ') + esc(o.t) + (o.target > 1 ? ' (' + o.cur + '/' + o.target + ')' : '') + '</li>';
       }
       body += '</ul><div class="note">Recompensa: ' + q.reward.xp + ' XP e itens. ' + q.reward.text + '</div>';
+      if (st.flags.ending) { body += '<div class="sec">Final: ' + D.endingDef(st.flags.ending).name + '</div><button class="btn gold" data-act="epilogue">Rever o epílogo</button>'; }
       body += '<div class="sec">Campanha principal</div>';
       for (i = 0; i < D.CHAPTERS.length; i++) {
         var qi2 = questIndex(), cst;
@@ -920,6 +1005,7 @@
       case 'fps': settings.fps = !settings.fps; saveSettings(); T.setCls($('fps'), 'hidden', !settings.fps); renderModal(); break;
       case 'fullscreen': goFullscreen(); break;
       case 'savenow': G.save(true); break;
+      case 'epilogue': closeModal(); openEpilogue(); break;
       case 'export':
         renderModal();
         $('modal-body').innerHTML += '<div class="sec">Backup (copie e guarde este texto)</div><textarea class="bk" id="export-text" readonly></textarea>';
@@ -1017,10 +1103,10 @@
       if (typing(e)) { return; }
       var k = e.keyCode; keys[k] = true;
       if (k === 27) {
-        if (dialogOpen) { closeDialog(); } else if (modalOpen) { closeModal(); } else if (playing() && G.build) { G.cancelBuild(); } else if (playing()) { openModal('settings'); }
+        if (epiOpen) { closeEpilogue(); } else if (dialogOpen) { closeDialog(); } else if (modalOpen) { closeModal(); } else if (playing() && G.build) { G.cancelBuild(); } else if (playing()) { openModal('settings'); }
         return;
       }
-      if (!playing() || modalOpen || dialogOpen) { return; }
+      if (!playing() || modalOpen || dialogOpen || epiOpen) { return; }
       if (k === 86) { setFpv(!G.fpv); G.ui.toast(G.fpv ? 'Câmera: 1ª pessoa' : 'Câmera: 3ª pessoa'); return; }
       if (k === 69) { G.input.interact = true; G.interact(!!e.repeat); }
       if (k === 70 || k === 32) { G.input.attack = true; G.attack(); e.preventDefault(); }
@@ -1173,6 +1259,7 @@
     });
     delegate($('modal'), modalAction);
     click($('modal-close'), closeModal);
+    click($('ep-next'), epilogueNext);
     delegate($('dialog'), function (act, el) {
       var i = parseInt(el.getAttribute('data-i'), 10), b = dialogActions[i];
       closeDialog();
@@ -1231,7 +1318,8 @@
       frameCount++;
       fpsAvg += (1 / dt - fpsAvg) * 0.05;
       if (G.state) {
-        var paused = modalOpen || dialogOpen || battleOpen || screenName !== 'play';
+        var paused = modalOpen || dialogOpen || battleOpen || epiOpen || screenName !== 'play';
+        if (epiOpen) { G.cam.yaw += dt * 0.1; }
         if (!paused && G.running) { pollKeys(dt); G.update(Math.min(dt, 0.05)); }
         else if (screenName !== 'play') {
           /* camera de vitrine na tela inicial */
@@ -1271,6 +1359,7 @@
     if (T.Cloud) { T.Cloud.auto(true); }
     questDlgSeq++;
     var rw = q.reward;
+    if (q.id === 'q_legado') { openEpilogue(); hudDirty = true; return; }
     openDialog('Missão concluída: ' + q.title, 'Você ganhou ' + rw.xp + ' de experiência e recompensas. ' + rw.text, [{ t: 'Continuar', fn: function () {} }]);
     hudDirty = true;
   };

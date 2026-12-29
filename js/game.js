@@ -195,7 +195,7 @@
       { id: 'jaci', name: 'Jaci', role: 'Pescadora', x: 8, z: 8, hx: 8, hz: 8, pal: { skin: [160, 112, 76], cloth: [52, 120, 150], hair: [26, 18, 14] }, st: 'idle', t: 1, yaw: 4, phase: 0, mv: 0, act: 0 },
       { id: 'kaua', name: 'Kauã', role: 'Caçador', x: -12, z: 7, hx: -12, hz: 7, pal: { skin: [140, 96, 64], cloth: [60, 120, 70], hair: [20, 14, 10] }, st: 'idle', t: 3, yaw: 1, phase: 0, mv: 0, act: 0 }
     ];
-    spawnWorkers(); spawnWarriors(); spawnTribes(); spawnStrangers(); spawnPois(); spawnRingTribes(); spawnDog(); G.spawnSpouse();
+    spawnWorkers(); spawnWarriors(); spawnTribes(); spawnStrangers(); spawnPois(); spawnRingTribes(); spawnDog(); G.spawnSpouse(); spawnFleet(); spawnGuests();
   }
   function workerPal(i) {
     var sk = D.SKIN_TONES[i % D.SKIN_TONES.length], cl = D.CLOTH_COLORS[(i * 2 + 1) % D.CLOTH_COLORS.length];
@@ -369,6 +369,13 @@
     st.stats.alliance = anyAlly;
     st.stats.techs = G.techCount();
     st.stats.pop = st.workers.length + st.warriors.length;
+    var tw = 0;
+    for (hi = 0; hi < st.structs.length; hi++) { if (st.structs[hi].type === 'tower') { tw++; } }
+    st.stats.towers = tw;
+    st.stats.expl = Math.max(0, G.mapCount('explored') - 1);
+    st.stats.lands = st.stats.gland = G.goalValue('land');
+    st.stats.gprest = G.goalValue('prest'); st.stats.gheirs = st.dynasty.heirs;
+    st.stats.heir1 = st.dynasty.heirs; st.stats.wed = st.dynasty.spouse ? 1 : 0;
     if (!st.stats.river && Wd.riverDist(st.player.x, st.player.z) < 5) {
       st.stats.river = 1; G.ui.toast('Você chegou ao rio. A água é vida.'); G.addXp(10); G.ui.refresh();
     }
@@ -433,6 +440,59 @@
     G.ui.toast('Missão iniciada: A defesa da aldeia. Construa um campo de treino.');
     checkQuest(); G.ui.refresh(); G.save(false);
     return true;
+  };
+  /* ---- capitulos VII a X: abertos por Yara, na ordem ---- */
+  G.nextChapter = function () {
+    var i, q = G.state.quest;
+    if (!q.done) { return null; }
+    for (i = 0; i < D.QUESTS.length - 1; i++) { if (D.QUESTS[i].id === q.id) { return D.QUESTS[i + 1]; } }
+    return null;
+  };
+  G.startChapter = function (id) {
+    var st = G.state, nx = G.nextChapter();
+    if (!nx || nx.id !== id || !nx.intro) { return false; }
+    st.quest = { id: id, done: false };
+    if (id === 'q_retorno') { st.siege = { state: 'idle', wave: 0, left: 0, t: 0, boss: false }; spawnFleet(); }
+    G.ui.toast(nx.start);
+    checkQuest(); G.ui.refresh(); G.save(false);
+    return true;
+  };
+  /* VII: Kaua conta o que viu, depois das expedicoes */
+  G.hearRumor = function () {
+    var st = G.state;
+    if (st.quest.id !== 'q_caminhos' || st.stats.rumor || (st.stats.expl || 0) < 4) { return false; }
+    st.stats.rumor = 1; G.addXp(40); checkQuest(); G.ui.refresh(); G.save(false); return true;
+  };
+  /* VIII: o que ensinar ao herdeiro (efeito permanente) */
+  G.teachHeir = function (id) {
+    var st = G.state;
+    if (st.quest.id !== 'q_herdeiros' || st.flags.teach || st.dynasty.heirs < 1) { return false; }
+    st.flags.teach = id; st.stats.teach = 1;
+    if (id === 'palavra') { st.player.prestige += 10; st.player.rep += 5; }
+    G.addXp(60); G.ui.toast('Seu herdeiro guardará este ensinamento.');
+    checkQuest(); G.ui.refresh(); G.save(false); return true;
+  };
+  /* IX: destino do comandante vencido */
+  G.chooseFate = function (id) {
+    var st = G.state;
+    if (st.quest.id !== 'q_retorno' || st.flags.fate || !st.siege || st.siege.state !== 'done') { return false; }
+    st.flags.fate = id; st.stats.fate = 1;
+    if (id === 'poupar') { st.player.rep += 10; } else { st.player.prestige += 10; }
+    checkQuest(); G.ui.refresh(); G.save(false); return true;
+  };
+  /* X: grande conselho e final */
+  G.councilWhy = function () {
+    var i, g;
+    if (G.state.quest.id !== 'q_legado') { return 'Ainda não é a hora do grande conselho.'; }
+    for (i = 0; i < D.GOALS.length; i++) { g = D.GOALS[i]; if (G.goalValue(g.id) < g.need) { return 'Ainda falta: ' + g.t + ' (' + G.goalValue(g.id) + '/' + g.need + ').'; } }
+    return '';
+  };
+  G.chooseEnding = function (id) {
+    var st = G.state, why = G.councilWhy();
+    if (why) { G.ui.toast(why); return false; }
+    if (st.flags.ending) { return false; }
+    st.flags.ending = id; st.flags.endDay = st.day; st.stats.council = 1; st.dynasty.won = true;
+    checkQuest(); G.ui.refresh(); G.save(false); return true;
   };
   /* deposito: guarda tudo exceto ferramentas / retira tudo */
   G.storeAll = function (s) {
@@ -693,6 +753,7 @@
 
   G.rest = function () {
     var st = G.state, p = st.player, near = false, i;
+    if (siegeOn()) { G.ui.toast('Ninguém dorme durante o cerco!'); return false; }
     for (i = 0; i < st.structs.length; i++) {
       var s = st.structs[i];
       if (s.type === 'house' && s.prog >= 1 && Math.sqrt((s.x - p.x) * (s.x - p.x) + (s.z - p.z) * (s.z - p.z)) < 5) { near = true; }
@@ -986,6 +1047,18 @@
     e.yaw = Math.atan2(dx, dz);
     e.phase += dt * speed * 2.2;
     e.mv = Math.min(1, speed / 3);
+    return d;
+  }
+  /* anda ate o alvo contornando obstaculos: se esbarrar e nao sair do lugar, desvia para um lado por um instante */
+  function walkTo(e, tx, tz, speed, dt, rad) {
+    var ox = e.x, oz = e.z, dx = tx - ox, dz = tz - oz, d = Math.sqrt(dx * dx + dz * dz), a, mx, mz;
+    if (e.dodge > 0) {
+      e.dodge -= dt; a = Math.atan2(dx, dz) + e.side * 1.45;
+      moveEntity(e, ox + Math.sin(a) * 4, oz + Math.cos(a) * 4, speed, dt, rad);
+    } else { moveEntity(e, tx, tz, speed, dt, rad); }
+    mx = e.x - ox; mz = e.z - oz;
+    if (d > 0.6 && Math.sqrt(mx * mx + mz * mz) < speed * dt * 0.35) { e.stuck = (e.stuck || 0) + dt; } else if (e.stuck > 0) { e.stuck -= dt * 0.5; }
+    if (e.stuck > 0.35) { e.stuck = 0; e.tries = (e.tries || 0) + 1; e.side = e.tries % 2 ? 1 : -1; e.dodge = 0.7 + Math.min(4, e.tries * 0.35); }
     return d;
   }
   function updateNpc(n, dt) {
@@ -1357,7 +1430,7 @@
   G.goalsDone = function () { var n = 0, i; for (i = 0; i < D.GOALS.length; i++) { if (G.goalValue(D.GOALS[i].id) >= D.GOALS[i].need) { n++; } } return n; };
   G.checkVictory = function () {
     var st = G.state;
-    if (st.dynasty.won || G.goalsDone() < D.GOALS.length) { return false; }
+    if (st.dynasty.won || st.quest.id === 'q_legado' || G.goalsDone() < D.GOALS.length) { return false; } /* no Capitulo X quem conclui e o grande conselho */
     st.dynasty.won = true; G.addXp(500);
     if (G.ui.victory) { G.ui.victory(); }
     G.save(false); return true;
@@ -1382,7 +1455,8 @@
     if (st.dynasty.heirs > 0) { st.player.prestige += st.dynasty.heirs * D.DYN.heirPrestige; }
     if (st.dynasty.spouse) { st.player.prestige += D.MARRY.dailyPrest; }
     G.checkVictory();
-    if (Math.random() < D.DYN.eventChance && G.ui.event) { ev = D.EVENTS[Math.floor(Math.random() * D.EVENTS.length)]; G.ui.event(ev); }
+    if (st.flags.teach === 'troca') { st.inv.shell += 2; }
+    if (!siegeOn() && Math.random() < D.DYN.eventChance && G.ui.event) { ev = D.EVENTS[Math.floor(Math.random() * D.EVENTS.length)]; G.ui.event(ev); }
   }
   /* a cada novo dia, aliados enviam tributo */
   function newDay() {
@@ -1771,6 +1845,7 @@
     G.raiders = [];
     if (st && st.raid && st.raid.state === 'active') { for (i = 0; i < st.raid.left; i++) { G.raiders.push(makeRaider(st.raid.left, i)); } }
     if (st && st.war && st.war.state === 'active') { for (i = 0; i < st.war.left; i++) { G.raiders.push(makeRaider(st.war.left, i, true)); } }
+    if (st && st.siege && st.siege.state === 'active') { spawnWave(); }
   }
   /* ---- defesas da base (v0.16): torres atiram; armadilhas disparam uma vez ---- */
   function enemiesNear(x, z, r) {
@@ -1813,6 +1888,7 @@
       rd.dead = true;
       var st = G.state;
       st.stats.kills++; st.stats.raiders++;
+      if (rd.siege) { siegeKill(rd); return; }
       if (rd.stranger) {
         st.war.left = Math.max(0, st.war.left - 1);
         G.addXp(35); G.ui.toast('Soldado estrangeiro derrotado!');
@@ -1848,7 +1924,7 @@
     if (rd.act > 0) { rd.act -= dt; }
     var t = raiderTarget(rd), dmgR = rd.dmg || D.RAID.dmg;
     if (rd.stranger && !rd.aggro) { if (t.d > 22) { return; } rd.aggro = true; }
-    if (t.d > 1.5) { moveEntity(rd, t.x, t.z, rd.speed || D.RAID.speed, dt, 0.4); }
+    if (t.d > 1.5) { walkTo(rd, t.x, t.z, rd.speed || D.RAID.speed, dt, 0.4); }
     else {
       rd.yaw = Math.atan2(t.x - rd.x, t.z - rd.z);
       if (rd.atk <= 0) {
@@ -1884,12 +1960,12 @@
       }
     }
     if (tgt) {
-      if (td > 1.6) { moveEntity(n, tgt.x, tgt.z, 3.6, dt, 0.35); }
+      if (td > 1.6) { walkTo(n, tgt.x, tgt.z, 3.6, dt, 0.35); }
       else {
         n.yaw = Math.atan2(tgt.x - n.x, tgt.z - n.z);
         if (n.atk <= 0) {
           n.atk = 1.1; n.act = 0.5;
-          var dmg = 8 + (hasTool('spear') ? 2 : 0) + (G.hasTech('armas') ? 4 : 0);
+          var dmg = 8 + (hasTool('spear') ? 2 : 0) + (G.hasTech('armas') ? 4 : 0) + (G.state.flags.teach === 'lanca' ? 3 : 0);
           if (tgt.raider) { hitRaider(tgt, dmg); }
           else { tgt.hp -= dmg; tgt.flash = 0.25; floater(tgt.x, 1.5, tgt.z, '-' + dmg, '#ff9a8a'); if (tgt.hp <= 0) { killAnimal(tgt); } }
         }
@@ -1898,7 +1974,7 @@
     }
     var dp = Math.sqrt((p.x - n.x) * (p.x - n.x) + (p.z - n.z) * (p.z - n.z));
     var ang = n.wid * 2.1, ox = p.x + Math.cos(ang) * 3.2, oz = p.z + Math.sin(ang) * 3.2;
-    if (dp > 5) { moveEntity(n, ox, oz, dp > 14 ? 5.2 : 3.4, dt, 0.35); }
+    if (dp > 5) { walkTo(n, ox, oz, dp > 14 ? 5.2 : 3.4, dt, 0.35); }
     if (n.hp < n.maxhp) { n.hp = Math.min(n.maxhp, n.hp + dt * 1.5); }
   }
   /* ciclo da invasao: aviso -> ataque -> fim */
@@ -1918,6 +1994,95 @@
         G.ui.toast('Os invasores chegaram! Defenda a aldeia.');
       }
     }
+  }
+
+  /* ------------------------------------------------------------------ o grande cerco (Capitulo IX)
+   * st.siege: { state: idle | pause | active | done, wave (0-2), left (soldados), boss (vencido?), t }. Os inimigos nao sao salvos um a um. */
+  function siegeOn() { var s = G.state && G.state.siege; return !!s && (s.state === 'active' || s.state === 'pause'); }
+  G.siegeOn = siegeOn;
+  function spawnFleet() {
+    var st = G.state, sp = G.strangerSpot, i, x, z;
+    if (!st || st.quest.id !== 'q_retorno' || !st.siege || st.siege.state === 'done') { return; }
+    for (i = 0; i < 3; i++) {
+      x = sp.x - 15 + i * 15; z = sp.z - 13;
+      G.tribeStructs.push({ type: 'ship', fleet: true, x: x, z: z, rot: 0.2 - i * 0.2, prog: 1 });
+    }
+  }
+  /* quem luta ao seu lado: marujos de Duarte (paz) ou guerreiros dos povos aliados (guerra) */
+  function spawnGuests() {
+    var st = G.state, i, paz = st && st.flags.path !== 'guerra', w, td, al = [];
+    for (i = G.npcs.length - 1; i >= 0; i--) { if (G.npcs[i].guest) { G.npcs.splice(i, 1); } }
+    if (!siegeOn()) { return; }
+    for (i = 0; i < D.TRIBES.length; i++) { if (st.tribes[D.TRIBES[i].id] && st.tribes[D.TRIBES[i].id].ally) { al.push(D.TRIBES[i]); } }
+    for (i = 0; i < D.SIEGE.guests; i++) {
+      w = makeWarrior({ id: 900 + i, name: '' }); w.guest = true;
+      td = al.length ? al[i % al.length] : D.TRIBES[0];
+      w.name = paz ? 'Marujo de Duarte' : 'Guerreiro do ' + td.tribe; w.role = 'Veio ajudar na defesa';
+      w.pal = paz ? { skin: D.SKIN_TONES[0], cloth: [40, 60, 120], cloth2: [200, 170, 60], hair: [60, 40, 24] } : { skin: D.SKIN_TONES[td.skin], cloth: td.cloth, cloth2: [235, 220, 170], hair: [20, 14, 10] };
+      w.x = Wd.START.x + 2 + i * 1.4; w.z = Wd.START.z + 4;
+      G.npcs.push(w);
+    }
+  }
+  function spawnWave() {
+    var s = G.state.siege, i, n = s.left + (s.wave === 2 && !s.boss ? 1 : 0), r, b = D.SIEGE.boss;
+    G.raiders = [];
+    for (i = 0; i < n; i++) {
+      r = makeRaider(n, i); r.siege = true; r.name = 'Soldado da frota'; r.hp = r.maxhp = D.SIEGE.hp; r.dmg = D.SIEGE.dmg; r.speed = D.SIEGE.speed;
+      r.pal = { skin: D.SKIN_TONES[0], cloth: [120, 124, 134], cloth2: [140, 36, 36], hair: [70, 50, 30] };
+      if (s.wave === 2 && !s.boss && i === n - 1) {
+        r.bossMan = true; r.name = b.name; r.hp = r.maxhp = b.hp; r.dmg = b.dmg; r.speed = b.speed;
+        r.pal = { skin: D.SKIN_TONES[0], cloth: [120, 24, 30], cloth2: [220, 180, 70], hair: [200, 200, 205] };
+      }
+      G.raiders.push(r);
+    }
+  }
+  G.beaconWhy = function () {
+    var st = G.state;
+    if (st.quest.id !== 'q_retorno' || st.stats.beacon) { return 'O sinal já foi aceso.'; }
+    if ((st.stats.towers || 0) < 2) { return 'Erga 2 torres de vigia primeiro.'; }
+    if (st.warriors.length < 5) { return 'Reúna 5 guerreiros primeiro.'; }
+    return '';
+  };
+  G.lightBeacon = function () {
+    var st = G.state, why = G.beaconWhy();
+    if (why) { G.ui.toast(why); return false; }
+    st.stats.beacon = 1; st.siege = { state: 'pause', wave: 0, left: 0, t: 10, boss: false };
+    spawnGuests();
+    if (G.sound) { G.sound('horn'); }
+    G.ui.toast('O sinal está aceso. A frota se move! A primeira investida vem aí.');
+    checkQuest(); G.ui.refresh(); G.save(false); return true;
+  };
+  function updateSiege(dt) {
+    var s = G.state.siege;
+    if (!s || s.state !== 'pause') { return; }
+    s.t -= dt;
+    if (s.t > 0) { return; }
+    s.state = 'active'; s.left = D.SIEGE.waves[s.wave]; s.boss = false;
+    spawnWave();
+    if (G.sound) { G.sound('horn'); }
+    G.ui.toast(s.wave === 2 ? 'Última investida! O Comandante Falcão lidera o ataque.' : (s.wave + 1) + 'ª investida: ' + s.left + ' soldados avançam sobre a aldeia!');
+    G.ui.refresh(); G.save(false);
+  }
+  function siegeKill(rd) {
+    var st = G.state, s = st.siege, i;
+    if (rd.bossMan) {
+      s.boss = true; s.left = 0; G.addXp(200);
+      for (i = 0; i < G.raiders.length; i++) { G.raiders[i].dead = true; } /* sem comandante, os demais se rendem */
+    } else {
+      s.left = Math.max(0, s.left - 1); G.addXp(30); G.ui.toast('Soldado da frota derrotado!');
+    }
+    if (s.left > 0 || (s.wave === 2 && !s.boss)) { return; }
+    st.stats.siege = s.wave + 1;
+    if (s.wave < 2) {
+      s.wave++; s.state = 'pause'; s.t = D.SIEGE.pause;
+      G.ui.toast('A investida foi rechaçada! Respire: outra vem em instantes.');
+      G.ui.refresh(); G.save(false); return;
+    }
+    s.state = 'done'; st.inv.shell += D.SIEGE.loot; st.player.prestige += 15; st.player.rep += 10;
+    for (i = G.tribeStructs.length - 1; i >= 0; i--) { if (G.tribeStructs[i].fleet) { G.tribeStructs.splice(i, 1); } }
+    spawnGuests();
+    checkQuest(); G.ui.refresh(); G.save(false);
+    if (G.ui.siegeWon) { G.ui.siegeWon(); }
   }
 
   /* ------------------------------------------------------------------ atualizacao principal */
@@ -2026,7 +2191,7 @@
     for (i = 0; i < G.npcs.length; i++) {
       if (G.npcs[i].worker) { updateWorker(G.npcs[i], dt); } else if (G.npcs[i].warrior) { updateWarrior(G.npcs[i], dt); } else { updateNpc(G.npcs[i], dt); }
     }
-    updateRaid(dt);
+    updateRaid(dt); updateSiege(dt);
     for (i = 0; i < G.raiders.length; i++) { if (!G.raiders[i].dead) { updateRaider(G.raiders[i], dt); } }
     updateDefenses(dt);
     updateDog(dt);

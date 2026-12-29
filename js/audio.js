@@ -66,6 +66,7 @@
     bark: function (t) { tone('square', 420, 250, 0.09, 0.3, t); tone('square', 430, 240, 0.09, 0.3, t + 0.16); },
     tower: function (t) { tone('triangle', 700, 200, 0.12, 0.3, t); noise(0.06, 2500, 0.2, 'highpass', t); },
     step: function (t) { noise(0.05, 500 + Math.random() * 200, 0.12, 'lowpass', t); },
+    horn: function (t) { tone('sawtooth', 147, 147, 0.7, 0.22, t); tone('sawtooth', 220, 220, 0.9, 0.22, t + 0.6); tone('sine', 110, 110, 1.5, 0.25, t); },
     quest: function (t) { tone('sine', 523, 523, 0.14, 0.25, t); tone('sine', 659, 659, 0.14, 0.25, t + 0.14); tone('sine', 784, 784, 0.25, 0.25, t + 0.28); }
   };
   A.play = function (name) {

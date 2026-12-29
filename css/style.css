@@ -186,3 +186,12 @@ table.diag { width: 100%; font-size: 0.8rem; border-collapse: collapse; } table.
 .slot .cl { color: #9fc98a; } .slot .cl.new { color: #ffe9a8; } .slot .cl b { font-size: 0.85rem; }
 .slot .info .btn { margin: 0.3rem 0.3rem 0 0; font-size: 0.8rem; min-height: 2.2rem; }
 #slots-list .note { text-align: left; }
+
+/* ---------- epilogo ---------- */
+#epilogue { position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: 50; background: rgba(8,6,4,.62); overflow: auto; -webkit-overflow-scrolling: touch; text-align: center; }
+.ep-box { max-width: 36rem; margin: 0 auto; padding: 3.2rem 1.4rem 2rem; }
+#ep-step { color: #cbb98a; font-size: 0.85rem; margin-bottom: 0.5rem; }
+#ep-title { font-family: Georgia, "Times New Roman", serif; color: #f0c75a; font-size: 2rem; margin: 0 0 0.9rem; text-shadow: 0 2px 6px #000; }
+#ep-text { color: #fff6dc; font-size: 1.12rem; line-height: 1.6; text-shadow: 0 1px 4px #000; margin-bottom: 1.4rem; }
+#ep-text table { margin: 0 auto; border-collapse: collapse; } #ep-text td { padding: 0.2rem 0.7rem; text-align: left; } #ep-text td:last-child { color: #ffe9a8; font-weight: bold; text-align: right; }
+@media (max-height: 460px) { .ep-box { padding-top: 1.4rem; } #ep-title { font-size: 1.5rem; margin-bottom: 0.5rem; } #ep-text { font-size: 1rem; line-height: 1.45; margin-bottom: 0.9rem; } }
