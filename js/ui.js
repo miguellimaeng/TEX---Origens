@@ -100,8 +100,33 @@
 
   /* ---------- saves ---------- */
   var slotMode = 'new', chosenSlot = 1;
-  function openSlots(mode) {
+  /* cópias na nuvem mostradas na tela de campanhas: 0 = ainda não consultado, null = vazio */
+  var cloudInfo = null, cloudMsg = '';
+  function ago(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'agora há pouco' : m < 60 ? 'há ' + m + ' min' : m < 1440 ? 'há ' + Math.round(m / 60) + ' h' : 'em ' + new Date(ms).toLocaleDateString(); }
+  function lookCloud() {
+    var left = 3, k;
+    if (!T.Cloud) { return; }
+    cloudInfo = {}; cloudMsg = 'Consultando a nuvem…';
+    function one(n) {
+      T.Cloud.fetch(n, function (err, data, r) {
+        if (err) { cloudMsg = 'A nuvem não respondeu: ' + err; } else { cloudInfo[n] = r; }
+        if (--left === 0) { if (cloudMsg.indexOf('Consultando') === 0) { cloudMsg = ''; } if (!$('screen-slots').classList.contains('hidden')) { openSlots(slotMode, true); } }
+      });
+    }
+    for (k = 1; k <= 3; k++) { one(k); }
+  }
+  /* o que a nuvem tem de diferente do aparelho, em uma linha com botão */
+  function cloudLine(i, inf) {
+    var r = cloudInfo && cloudInfo[i], same, h;
+    if (!r) { return ''; }
+    same = inf && !inf.broken && inf.created === r.created;
+    if (same && r.playtime <= inf.playtime + 30) { return '<div class="cl">✓ Cópia na nuvem ' + ago(r.savedAt) + '</div>'; }
+    h = '<div class="cl new">Na nuvem: <b>' + esc(r.name) + '</b>, nível ' + r.level + ', dia ' + r.day + (same ? ' (mais avançado)' : '') + '</div>';
+    return h + '<button class="btn" data-act="slot-cloud" data-i="' + i + '">Trazer da nuvem</button>';
+  }
+  function openSlots(mode, keep) {
     slotMode = mode;
+    if (!keep) { cloudInfo = null; cloudMsg = ''; if (mode === 'load') { lookCloud(); } }
     $('slots-title').textContent = mode === 'new' ? 'Novo jogo — escolha um espaço' : 'Continuar campanha';
     var html = '', any = false;
     for (var i = 1; i <= 3; i++) {
@@ -114,12 +139,13 @@
           html += '<div>Nível ' + inf.level + ' · Dia ' + inf.day + ' · ' + esc(clsName(inf.cls)) + '</div><div>Salvo em ' + new Date(inf.savedAt).toLocaleString() + '</div>';
         }
       } else { html += '<b>Espaço ' + i + '</b><div>Vazio</div>'; }
+      if (mode === 'load') { html += cloudLine(i, inf); if (G.hasUndo(i)) { html += '<button class="btn small" data-act="slot-undo" data-i="' + i + '">Voltar ao jogo anterior deste espaço</button>'; } }
       html += '</div>';
       if (mode === 'new') { html += '<button class="btn" data-act="slot-new" data-i="' + i + '">' + (inf ? 'Sobrescrever' : 'Novo jogo') + '</button>'; }
       else if (inf) { html += '<button class="btn gold" data-act="slot-load" data-i="' + i + '">Jogar</button><button class="btn" data-act="slot-del" data-i="' + i + '">Excluir</button>'; }
       html += '</div>';
     }
-    if (mode === 'load' && !any) { toast('Nenhuma campanha salva ainda.'); return; }
+    if (mode === 'load') { html += '<div class="note">' + (cloudMsg ? esc(cloudMsg) + '<br>' : '') + (any ? '' : 'Nenhuma campanha neste aparelho. ') + 'Jogou em outro aparelho? Abra nele Ajustes → Nuvem, copie o link e abra aqui.</div>'; }
     $('slots-list').innerHTML = html;
     showScreen('slots');
   }
@@ -174,7 +200,7 @@
   }
 
   function backToTitle() {
-    if (G.running) { G.save(false); }
+    if (G.running) { G.save(false); if (T.Cloud) { T.Cloud.auto(true); } }
     G.running = false; closeModal(); closeDialog();
     G.startDemo();
     showScreen('title');
@@ -819,10 +845,7 @@
         body += '<div class="sec">Salvamento</div><div class="seg"><button class="btn gold" data-act="savenow">Salvar agora</button><button class="btn" data-act="export">Exportar backup</button><button class="btn" data-act="menu">Menu principal</button></div>';
         body += '<div class="note">Salvamento automático a cada 25 s e ao concluir etapas. ' + (T.store.ok ? '' : '<span class="bad">Armazenamento local indisponível neste navegador: use Exportar backup.</span>') + '</div>';
       }
-      body += '<div class="sec">Nuvem (opcional)</div><div class="note">Seu código de nuvem: <b>' + esc(T.Cloud ? T.Cloud.code() : '') + '</b><br>Guarde-o: com ele você continua o jogo em outro aparelho. Quem souber o código acessa o save, então não o compartilhe. O jogo funciona normalmente sem nuvem.</div>' +
-        '<div class="seg">' + (playing ? '<button class="btn gold" data-act="cloudsave">Enviar save</button><button class="btn" data-act="cloudscore">Enviar pontuação</button>' : '') + '<button class="btn" data-act="cloudtop">Ver placar</button></div>' +
-        '<div class="seg">Baixar save para o espaço: <button class="btn" data-act="cloudload" data-i="1">1</button><button class="btn" data-act="cloudload" data-i="2">2</button><button class="btn" data-act="cloudload" data-i="3">3</button></div>' +
-        '<input class="bk" id="cloud-code" placeholder="Usar outro código de nuvem (opcional)" style="min-height:2.4rem"><div class="seg"><button class="btn" data-act="cloudcode">Usar este código</button></div><div id="cloud-out" class="note"></div>';
+      body += cloudHtml(playing);
       body += '<div class="sec">Importar backup</div><textarea class="bk" id="import-text" placeholder="Cole aqui o texto do backup"></textarea><div class="seg">Importar para o espaço: <button class="btn" data-act="import" data-i="1">1</button><button class="btn" data-act="import" data-i="2">2</button><button class="btn" data-act="import" data-i="3">3</button></div>';
       body += '<div class="sec">Controles</div><div class="note">Toque: joystick à esquerda, arraste a tela para girar a câmera, pinça para zoom. Teclado: WASD andar, Shift correr, E interagir, F ou Espaço atacar, B construir, I inventário, C fabricar, J diário, setas giram a câmera, Esc menu.</div>';
     } else if (modalTab === 'diag') {
@@ -904,14 +927,21 @@
         break;
       case 'import':
         var txt = $('import-text').value;
+        if (G.slotInfo(i) && !window.confirm('O espaço ' + i + ' já tem um jogo. Trocar pelo backup? Dá para voltar atrás em Continuar.')) { break; }
         var err = G.importSave(txt, i);
         toast(err ? err : 'Backup importado no espaço ' + i + '. Use Continuar para jogar.');
         break;
-      case 'cloudsave': cloudDo('Enviando…', function (cb) { T.Cloud.save(cb); }, 'Save enviado para a nuvem.'); break;
+      case 'cloudsave': cloudDo('Enviando… (a primeira vez pode levar até 1 minuto)', function (cb) { T.Cloud.save(cb); }, 'Jogo guardado na nuvem.'); break;
+      case 'cloudmine': if (window.confirm('Guardar o jogo deste aparelho no lugar do que está na nuvem?')) { cloudDo('Enviando…', function (cb) { T.Cloud.save(cb, true); }, 'Jogo guardado na nuvem.'); } break;
+      case 'cloudtake':
+        i = T.Cloud.status.slot;
+        cloudDo('Trazendo…', function (cb) { T.Cloud.load(i, function (err) { if (!err) { closeModal(); T.Cloud.resetChecks(); if (G.loadGame(i)) { enterPlay(); } } cb(err); }); }, 'Jogo da nuvem carregado.');
+        break;
+      case 'cloudauto': T.Cloud.setAuto(id === '1'); renderModal(); break;
+      case 'cloudcopy': copyText(id === 'link' ? T.Cloud.link() : T.Cloud.code(), id === 'link' ? 'Link copiado. Abra no outro aparelho.' : 'Código copiado.'); break;
       case 'cloudscore': cloudDo('Enviando…', function (cb) { T.Cloud.submit(cb); }, 'Pontuação enviada ao placar.'); break;
-      case 'cloudload': cloudDo('Baixando…', function (cb) { T.Cloud.load(i, cb); }, 'Save baixado no espaço ' + i + '. Use Continuar para jogar.'); break;
       case 'cloudcode':
-        if (T.Cloud.setCode($('cloud-code').value)) { renderModal(); toast('Código de nuvem alterado neste aparelho.'); } else { toast('Código inválido.'); }
+        if (useCode($('cloud-code').value)) { renderModal(); } else { toast('Código inválido.'); }
         break;
       case 'cloudtop':
         $('cloud-out').textContent = 'Carregando placar…';
@@ -925,6 +955,45 @@
         break;
       case 'menu': closeModal(); backToTitle(); break;
     }
+  }
+  function cloudState() {
+    var c = T.Cloud, s = c.status;
+    if (s.state === 'conflict') { return '<span class="bad">' + esc(s.msg) + '</span>' + (s.remote ? '<br>Nuvem: <b>' + esc(s.remote.name) + '</b>, nível ' + s.remote.level + ', dia ' + s.remote.day + '.' : '') + ' Escolha qual vale:'; }
+    if (!c.isAuto()) { return 'Cópia automática desligada: seu progresso fica só neste aparelho.'; }
+    if (s.state === 'sending') { return 'Enviando…'; }
+    if (s.state === 'error') { return '<span class="bad">Ainda não copiado: ' + esc(s.msg) + '</span> O jogo tenta de novo sozinho.'; }
+    if (s.at) { return '<span class="good">✓ Guardado na nuvem ' + ago(s.at) + '.</span>'; }
+    return 'O jogo se guarda sozinho a cada 2 minutos.';
+  }
+  function cloudHtml(playing) {
+    var c = T.Cloud, bt = function (act, id, label, cls) { return '<button class="btn' + (cls || '') + '" data-act="' + act + '" data-id="' + id + '">' + label + '</button>'; };
+    if (!c) { return ''; }
+    return '<div class="sec">Nuvem</div><div class="note" id="cloud-state">' + cloudState() + '</div>' +
+      (playing && c.status.state === 'conflict' ? '<div class="seg">' + bt('cloudtake', '', 'Continuar o da nuvem', ' gold') + bt('cloudmine', '', 'Ficar com o deste aparelho') + '</div>' : '') +
+      '<div class="seg">Cópia automática: ' + bt('cloudauto', '1', 'Ligada', c.isAuto() ? ' sel' : '') + bt('cloudauto', '0', 'Desligada', c.isAuto() ? '' : ' sel') + (playing && c.status.state !== 'conflict' ? bt('cloudsave', '', 'Guardar agora', ' gold') : '') + '</div>' +
+      '<div class="note"><b>Jogar em outro aparelho:</b> copie o link, abra nele e toque em Continuar. Não mostre o link a ninguém: quem tiver acesso a ele pega o seu jogo.</div>' +
+      '<div class="seg">' + bt('cloudcopy', 'link', 'Copiar link') + bt('cloudcopy', 'code', 'Copiar código') + '</div><div class="note">Código: <b>' + esc(c.code()) + '</b></div>' +
+      '<input class="bk" id="cloud-code" placeholder="Colar o código de outro aparelho" style="min-height:2.4rem"><div class="seg">' + bt('cloudcode', '', 'Usar este código') + '</div>' +
+      '<div class="seg">Placar: ' + (playing ? bt('cloudscore', '', 'Enviar pontuação') : '') + bt('cloudtop', '', 'Ver placar') + '</div><div id="cloud-out" class="note"></div>';
+  }
+  function useCode(text) {
+    if (!T.Cloud.setCode(text)) { toast('Código inválido.'); return false; }
+    toast('Aparelho ligado à sua nuvem. Toque em Continuar no menu.'); return true;
+  }
+  function copyText(text, okMsg) {
+    var el = document.createElement('textarea'), ok = false;
+    el.value = text; el.setAttribute('readonly', ''); el.style.position = 'fixed'; el.style.top = '0'; el.style.opacity = '0'; document.body.appendChild(el);
+    try { el.focus(); el.select(); el.setSelectionRange(0, text.length); ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(el);
+    if (ok) { toast(okMsg); } else { window.prompt('Copie o texto abaixo:', text); }
+  }
+  /* link do outro aparelho: .../#nuvem=TEX-XXXXXXX-... (o que vem depois do # não vai para o servidor) */
+  function readCloudLink() {
+    var m = /#nuvem=(TEX-[A-Z0-9-]+)/i.exec(window.location.hash || '');
+    if (!m || !T.Cloud) { return; }
+    try { window.history.replaceState(null, '', window.location.pathname); } catch (e) { window.location.hash = ''; }
+    if (m[1].toUpperCase() === T.Cloud.code()) { return; }
+    if (window.confirm('Ligar este aparelho à nuvem do outro? Os jogos que já estão aqui não são apagados.') && useCode(m[1])) { openSlots('load'); }
   }
   function cloudDo(msg, fn, okMsg) {
     var out = $('cloud-out');
@@ -1078,12 +1147,17 @@
     delegate($('slots-list'), function (act, el) {
       var i = parseInt(el.getAttribute('data-i'), 10);
       if (act === 'slot-new') {
-        if (G.slotInfo(i) && !window.confirm('Sobrescrever a campanha deste espaço? O progresso atual será perdido.')) { return; }
+        if (G.slotInfo(i) && !window.confirm('Começar outra campanha neste espaço? A atual sai da lista, mas dá para voltar a ela em Continuar.')) { return; }
         openCreate(i);
       } else if (act === 'slot-load') {
         if (G.loadGame(i)) { enterPlay(); toast('Campanha carregada.'); } else { toast('Não foi possível carregar este salvamento.'); }
       } else if (act === 'slot-del') {
-        if (window.confirm('Excluir esta campanha definitivamente?')) { G.deleteSlot(i); openSlots('load'); }
+        if (window.confirm('Excluir esta campanha deste aparelho? A cópia da nuvem, se houver, continua guardada.')) { G.deleteSlot(i); openSlots('load', true); }
+      } else if (act === 'slot-undo') {
+        if (G.undoSlot(i)) { toast('Jogo anterior de volta ao espaço ' + i + '.'); openSlots('load', true); }
+      } else if (act === 'slot-cloud') {
+        el.disabled = true; el.textContent = 'Trazendo…';
+        T.Cloud.load(i, function (err) { toast(err ? err : 'Pronto! Toque em Jogar.'); openSlots('load', true); });
       }
     });
     delegate($('screen-create'), function (act, el) {
@@ -1194,6 +1268,7 @@
   G.ui.village = function () { openModal('village'); };
   G.ui.died = function () { toast('Você desmaiou e foi socorrido pela comunidade. Cuidado ao se afastar!'); hudDirty = true; };
   G.ui.questDone = function (q) {
+    if (T.Cloud) { T.Cloud.auto(true); }
     questDlgSeq++;
     var rw = q.reward;
     openDialog('Missão concluída: ' + q.title, 'Você ganhou ' + rw.xp + ' de experiência e recompensas. ' + rw.text, [{ t: 'Continuar', fn: function () {} }]);
@@ -1218,7 +1293,21 @@
       }
       if (e.cancelable) { e.preventDefault(); }
     }, nopass());
-    var save = function () { if (G.running) { G.save(false); } };
+    var save = function () { if (G.running) { G.save(false); if (T.Cloud) { T.Cloud.auto(true); } } };
+    if (T.Cloud) {
+      var lastCloud = '';
+      T.Cloud.onchange = function () {
+        var s = T.Cloud.status, el = $('cloud-state');
+        if (el) { el.innerHTML = cloudState(); }
+        if (s.state !== lastCloud && !modalOpen) {
+          if (s.state === 'conflict') { toast('A nuvem tem outro jogo salvo. Veja em Ajustes → Nuvem.'); }
+          else if (s.state === 'ok' && lastCloud !== 'ok') { toast('Progresso guardado na nuvem.'); }
+        }
+        if (s.state === 'ok' || s.state === 'conflict') { lastCloud = s.state === 'ok' ? 'ok' : 'conflict'; }
+      };
+      setInterval(function () { T.Cloud.auto(false); }, 10000);
+      setTimeout(readCloudLink, 0);
+    }
     window.addEventListener('pagehide', save, false);
     document.addEventListener('visibilitychange', function () { if (document.hidden) { save(); } }, false);
     T.setCls($('fps'), 'hidden', !settings.fps);

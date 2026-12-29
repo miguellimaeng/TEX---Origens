@@ -66,7 +66,7 @@
     if (!raw) { return null; }
     try {
       var s = JSON.parse(raw);
-      return { slot: slot, name: s.name, level: s.player.level, day: s.day, civ: s.civ, cls: s.cls, savedAt: s.savedAt, playtime: s.playtime || 0 };
+      return { slot: slot, name: s.name, level: s.player.level, day: s.day, civ: s.civ, cls: s.cls, savedAt: s.savedAt, playtime: s.playtime || 0, created: s.created };
     } catch (e) { return { slot: slot, name: '(salvamento danificado)', broken: true }; }
   };
 
@@ -82,6 +82,16 @@
     if (manual) { G.ui.toast(ok ? 'Progresso salvo.' : 'Não foi possível gravar no armazenamento do navegador. Use Exportar backup.'); }
     return ok;
   };
+  /* antes de trocar o jogo de um espaco, guarda o que estava nele para poder desfazer */
+  function keepBefore(slot) { var cur = T.store.get(SLOT_KEY + slot); if (cur) { T.store.set(SLOT_KEY + slot + '_antes', cur); } }
+  G.hasUndo = function (slot) { return !!T.store.get(SLOT_KEY + slot + '_antes'); };
+  G.undoSlot = function (slot) {
+    var old = T.store.get(SLOT_KEY + slot + '_antes'), cur = T.store.get(SLOT_KEY + slot);
+    if (!old) { return false; }
+    T.store.set(SLOT_KEY + slot, old);
+    if (cur) { T.store.set(SLOT_KEY + slot + '_antes', cur); } else { T.store.del(SLOT_KEY + slot + '_antes'); }
+    return true;
+  };
   G.exportSave = function () { return G.state ? JSON.stringify(G.state) : ''; };
   G.importSave = function (text, slot) {
     var s;
@@ -89,7 +99,8 @@
     if (!s || !s.player || !s.inv || s.v === undefined) { return 'Backup incompleto ou de outro jogo.'; }
     if (s.v > SAVE_VERSION) { return 'Backup de uma versão mais nova do jogo.'; }
     s.slot = slot;
-    T.store.set(SLOT_KEY + slot, JSON.stringify(s));
+    keepBefore(slot);
+    if (!T.store.set(SLOT_KEY + slot, JSON.stringify(s))) { return 'Sem espaço para gravar neste aparelho.'; }
     return '';
   };
   G.deleteSlot = function (slot) { T.store.del(SLOT_KEY + slot); T.store.del(SLOT_KEY + slot + '_bak'); };
@@ -136,7 +147,7 @@
     return s;
   }
 
-  G.newGame = function (slot, o) { start(newState(slot, o), true); };
+  G.newGame = function (slot, o) { keepBefore(slot); start(newState(slot, o), true); if (T.Cloud) { T.Cloud.freshGame(); } };
   /* mundo de vitrine para a tela inicial (nao salva nada) */
   G.startDemo = function () {
     var st = newState(0, { name: 'Vitrine', civ: 'guarani', cls: 'explorador', skin: 1, cloth: 0 });

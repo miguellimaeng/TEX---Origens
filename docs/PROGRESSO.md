@@ -265,3 +265,12 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - A troca de tipo é feita **sem novos sorteios** e só no anel externo: a região original e os ids dos recursos ficam iguais (saves antigos válidos; `tests/world.js` confere). Fauna renasce no mesmo bioma.
 - `tests/fauna.js`: 8/8. Visual avaliado por captura (a ema é pequena e distante na tela; não há tinta nova nas árvores).
 - Limites: animais dos biomas não são salvos (renascem a cada carga, como os demais); sem clima/estações por bioma; balanceamento de carne/XP não validado.
+
+## Novidades da 0.28 — Nuvem automática
+
+- **Cópia automática**: o jogo em andamento vai sozinho para a nuvem a cada 2 minutos, ao concluir capítulo e ao sair. Dá para desligar em Ajustes → Nuvem. Antes só enviava à mão, e a tabela `saves` estava vazia em 29/12/2026.
+- **Uma cópia por espaço** (`código/1`, `/2`, `/3`), sem mudança no banco. `código/1a` guarda o jogo anterior daquele espaço quando se começa um novo por cima.
+- **Nunca por cima de um jogo mais avançado**: antes do primeiro envio o jogo compara com a nuvem; se houver outro jogo ou o mesmo mais adiantado, para e deixa o jogador escolher.
+- **Outro aparelho**: link `#nuvem=CÓDIGO`, tela Continuar com “Trazer da nuvem”, e “Voltar ao jogo anterior deste espaço” para desfazer (vale também para importar backup e sobrescrever).
+- O banco gratuito hiberna: a primeira resposta pode demorar; o limite de espera subiu para 45 s, com novas tentativas.
+- `tests/cloud.js`: 26/26, com rede simulada e dois aparelhos.
