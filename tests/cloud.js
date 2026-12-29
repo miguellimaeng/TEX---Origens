@@ -76,6 +76,14 @@ function check(n, ok, extra) { res.push(!!ok); console.log((ok ? 'PASS' : 'FAIL'
   // jogo novo por cima: o antigo fica guardado
   db[code + '/1'].playtime = 4000; await A.reload(); await A.waitForTimeout(500); await newGame(A, 1, 'Nova'); await A.waitForTimeout(11000);
   check('Jogo novo vai para a nuvem e o antigo é arquivado', db[code + '/1'].name === 'Nova' && db[code + '/1a'] && db[code + '/1a'].name === 'Ana');
+  // fechar o jogo: o ultimo trecho vai junto
+  await A.evaluate(() => { TEX.Game.state.playtime += 77; window.dispatchEvent(new Event('pagehide')); }); await A.waitForTimeout(500);
+  check('Ao fechar, guarda o último trecho', Math.abs(db[code + '/1'].playtime - (await A.evaluate(() => TEX.Game.state.playtime))) < 5);
+  // aparelho esquecido aberto volta a ser usado depois de o outro avancar
+  db[code + '/1'].playtime += 3000; db[code + '/1'].player.level = 9;
+  await A.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); TEX.Game.state.playtime += 10; TEX.Cloud.auto(true); }); await A.waitForTimeout(600);
+  check('Aparelho esquecido aberto NÃO apaga o avanço do outro', db[code + '/1'].player.level === 9 && (await A.evaluate(() => TEX.Cloud.status.state)) === 'conflict');
+  await settings(A); await A.click('[data-act="cloudmine"]'); await A.waitForTimeout(400); await A.click('#modal-close');
   // sem internet
   down = true; await settings(A); await A.click('[data-act="cloudsave"]'); await A.waitForTimeout(700);
   check('Sem internet avisa e o jogo segue', /Sem conexão/.test(await text(A, '#cloud-state')) && await A.evaluate(() => TEX.Game.running)); down = false;

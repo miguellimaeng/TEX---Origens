@@ -1293,7 +1293,7 @@
       }
       if (e.cancelable) { e.preventDefault(); }
     }, nopass());
-    var save = function () { if (G.running) { G.save(false); if (T.Cloud) { T.Cloud.auto(true); } } };
+    var save = function () { if (G.running) { G.save(false); if (T.Cloud) { T.Cloud.leave(); } } };
     if (T.Cloud) {
       var lastCloud = '';
       T.Cloud.onchange = function () {
@@ -1309,7 +1309,7 @@
       setTimeout(readCloudLink, 0);
     }
     window.addEventListener('pagehide', save, false);
-    document.addEventListener('visibilitychange', function () { if (document.hidden) { save(); } }, false);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { save(); } else if (T.Cloud) { T.Cloud.recheck(); } }, false);
     T.setCls($('fps'), 'hidden', !settings.fps);
     resize();
     showScreen('title');

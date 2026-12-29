@@ -139,6 +139,24 @@
     if (C.status.state === 'conflict') { C.status.state = 'idle'; }
     C.save();
   };
+  /* ao fechar ou trocar de pagina o navegador cancela o XMLHttpRequest em curso. O fetch com keepalive continua
+   * depois de a pagina fechar (limite de 64 KB). So serve se este jogo ja foi comparado com a nuvem; senao, envio comum. */
+  var leftKey = '';
+  C.leave = function () {
+    var st = G.state, slot, key, body;
+    if (!C.isAuto() || !st || !G.running || !st.slot) { return; }
+    slot = st.slot; key = st.created + ':' + Math.floor(st.playtime || 0);
+    if (sent[slot] === key || leftKey === key) { return; }
+    if (C.status.state === 'conflict' && C.status.slot === slot) { return; }
+    body = JSON.stringify({ p_key: slotKey(slot), p_data: st });
+    if (checked[slot] !== st.created || !window.fetch || !window.Request || !('keepalive' in window.Request.prototype) || unescape(encodeURIComponent(body)).length > 60000) { C.auto(true); return; }
+    leftKey = key;
+    window.fetch(URL_BASE + '/rest/v1/rpc/cloud_save', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', apikey: PUB_KEY }, body: body }).then(function (r) {
+      if (r.ok) { sent[slot] = key; if (!busy) { nextTry = Date.now() + EVERY; setStatus('ok'); } } else { leftKey = ''; }
+    }, function () { leftKey = ''; });
+  };
+  /* o jogo ficou parado em segundo plano: outro aparelho pode ter avancado; compara de novo antes do proximo envio */
+  C.recheck = function () { checked = {}; leftKey = ''; };
   C.resetChecks = function () { checked = {}; sent = {}; nextTry = 0; fails = 0; C.status.state = 'idle'; C.status.at = 0; };
   C.link = function () { return window.location.href.split('#')[0].split('?')[0] + '#nuvem=' + C.code(); };
   C.submit = function (cb) {

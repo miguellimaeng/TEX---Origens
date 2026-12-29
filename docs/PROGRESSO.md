@@ -273,4 +273,6 @@ O cálculo usa os pesos da especificação e conta apenas o que está **implemen
 - **Nunca por cima de um jogo mais avançado**: antes do primeiro envio o jogo compara com a nuvem; se houver outro jogo ou o mesmo mais adiantado, para e deixa o jogador escolher.
 - **Outro aparelho**: link `#nuvem=CÓDIGO`, tela Continuar com “Trazer da nuvem”, e “Voltar ao jogo anterior deste espaço” para desfazer (vale também para importar backup e sobrescrever).
 - O banco gratuito hiberna: a primeira resposta pode demorar; o limite de espera subiu para 45 s, com novas tentativas.
-- `tests/cloud.js`: 26/26, com rede simulada e dois aparelhos.
+- **Ao fechar**, o último trecho vai por `fetch` com `keepalive` (`C.leave`), porque o navegador cancela o XMLHttpRequest quando a página fecha (achado no teste com a nuvem real). Em navegador antigo, sem `keepalive`, vale a cópia de no máximo 2 minutos antes.
+- **Ao voltar do segundo plano** (`C.recheck`) compara de novo com a nuvem antes de enviar.
+- `tests/cloud.js`: 28/28, com rede simulada e dois aparelhos.
